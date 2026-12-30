@@ -1,12 +1,12 @@
-use crate::events::protocol::table_map_event::{get_real_type, ColumnInfo};
+use crate::events::protocol::table_map_event::{column_type_from_u8, get_real_type, ColumnInfo};
 use crate::metadata::default_charset::DefaultCharset;
 use crate::metadata::metadata_type::MetadataType;
 use crate::utils::{read_len_enc_num, read_len_enc_str_with_cursor};
 use byteorder::ReadBytesExt;
 use common::binlog::column::column_type::SrcColumnType;
 use common::err::decode_error::ReError;
+use common::err::CResult;
 use serde::Serialize;
-use std::io;
 use std::io::{Cursor, Read};
 use std::sync::{Arc, Mutex};
 
@@ -109,12 +109,11 @@ impl TableMetadata {
         let mut enum_and_set_column_charsets = None;
         let mut column_visibility = None;
 
-        let mut exist_optional_meta_data = false;
         // defaultCharsetPairs is default_charset
 
         while cursor.position() < cursor.get_ref().len() as u64 {
             let type_ = cursor.read_u8()?;
-            let metadata_type = MetadataType::try_from(type_).unwrap();
+            let metadata_type = metadata_type_from_u8(type_)?;
             let (_use_len, metadata_length) = read_len_enc_num(cursor)?;
 
             let mut metadata = vec![0u8; metadata_length as usize];
@@ -141,7 +140,6 @@ impl TableMetadata {
                 MetadataType::ColumnName => {
                     // set @@global.binlog_row_metadata='FULL'
                     // 主要是补充列名相关信息
-                    exist_optional_meta_data = true;
                     column_names = Some(parse_string_array(
                         &mut buffer,
                         metadata_type,
@@ -207,48 +205,26 @@ impl TableMetadata {
             }
         }
 
-        if exist_optional_meta_data && default_charset.is_some() {
-            let default_charset_ins: DefaultCharset = default_charset.clone().unwrap();
-            /* col_index,col_charset */
-            let default_charset_collations_pair: Vec<(u32, u32)> =
-                default_charset_ins.charset_collations_pair;
-
-            let mut index = 0usize;
-            let mut char_col_index = 0u32;
-            let column_count = column_types.len();
-
-            let mut column_info_maps = shard_column_info_maps.lock().unwrap();
-            for i in 0..column_count {
-                let cloumn_type = column_info_maps.get(i).unwrap().get_type().unwrap();
-                let cloumn_meta = column_info_maps.get(i).unwrap().get_meta();
-
-                let mut cs = 0u8;
-                let real_type = get_real_type(cloumn_type, cloumn_meta);
-                if is_character_type(real_type) {
-                    if default_charset_collations_pair.len() > 0 {
-                        let (col_index, col_charset) =
-                            default_charset_collations_pair.get(index).unwrap();
-                        if index < default_charset_collations_pair.len()
-                            && &char_col_index == col_index
-                        {
-                            cs = *col_charset as u8;
-                        } else {
-                            cs = default_charset_ins.default_charset as u8;
-                        }
-
-                        char_col_index += 1;
-                    } else if column_charsets.is_some() {
-                        cs = column_charsets
-                            .clone()
-                            .unwrap()
-                            .get(index)
-                            .cloned()
-                            .unwrap() as u8;
-                        index += 1;
-                    }
-                    column_info_maps.get_mut(i).unwrap().set_charset(cs);
-                }
-            }
+        if default_charset.is_some()
+            || column_charsets.is_some()
+            || enum_and_set_default_charset.is_some()
+            || enum_and_set_column_charsets.is_some()
+        {
+            let mut column_info_maps = shard_column_info_maps.lock().map_err(|_| {
+                ReError::Error("failed to lock table map column infos".to_string())
+            })?;
+            assign_column_charsets(
+                &mut column_info_maps,
+                default_charset.as_ref(),
+                column_charsets.as_deref(),
+                false,
+            )?;
+            assign_column_charsets(
+                &mut column_info_maps,
+                enum_and_set_default_charset.as_ref(),
+                enum_and_set_column_charsets.as_deref(),
+                true,
+            )?;
         }
 
         Ok(TableMetadata::new(
@@ -268,43 +244,107 @@ impl TableMetadata {
     }
 }
 
+fn metadata_type_from_u8(value: u8) -> CResult<MetadataType> {
+    MetadataType::try_from(value)
+        .map_err(|_| ReError::Error(format!("invalid table metadata type: {}", value)))
+}
+
+fn lock_column_infos<T>(mutex: &Mutex<T>) -> CResult<std::sync::MutexGuard<'_, T>> {
+    mutex
+        .lock()
+        .map_err(|_| ReError::Error("failed to lock table map column infos".to_string()))
+}
+
 /// 是否为字符串列
-fn is_character_type(column_type: u8) -> bool {
-    match SrcColumnType::try_from(column_type).unwrap() {
+fn is_character_type(column_type: u8) -> CResult<bool> {
+    Ok(matches!(
+        column_type_from_u8(column_type)?,
         SrcColumnType::VarChar
-        | SrcColumnType::Blob
-        | SrcColumnType::VarString
-        | SrcColumnType::String => true,
-        _ => false,
-    }
+            | SrcColumnType::Blob
+            | SrcColumnType::VarString
+            | SrcColumnType::String
+    ))
 }
 
 /// 是否为数字列
-fn is_numeric_type(column_type: u8) -> bool {
-    match SrcColumnType::try_from(column_type).unwrap() {
+fn is_numeric_type(column_type: u8) -> CResult<bool> {
+    Ok(matches!(
+        column_type_from_u8(column_type)?,
         SrcColumnType::Tiny
-        | SrcColumnType::Short
-        | SrcColumnType::Int24
-        | SrcColumnType::Long
-        | SrcColumnType::LongLong
-        | SrcColumnType::Float
-        | SrcColumnType::Double
-        | SrcColumnType::NewDecimal => true,
-        _ => false,
-    }
+            | SrcColumnType::Short
+            | SrcColumnType::Int24
+            | SrcColumnType::Long
+            | SrcColumnType::LongLong
+            | SrcColumnType::Float
+            | SrcColumnType::Double
+            | SrcColumnType::NewDecimal
+    ))
 }
 
 /// 计算数字列的个数
-fn get_numeric_column_count(column_types: &[u8]) -> Result<usize, ReError> {
+fn get_numeric_column_count(column_types: &[u8]) -> CResult<usize> {
     let mut count = 0;
 
-    for i in 0..column_types.len() {
-        if is_numeric_type(column_types[i]) {
-            count += 1
+    for column_type in column_types {
+        if is_numeric_type(*column_type)? {
+            count += 1;
         }
     }
 
     Ok(count)
+}
+
+/// Assign charsets to character columns (or ENUM/SET columns when
+/// `enum_and_set` is true).
+///
+/// In DEFAULT_CHARSET metadata the pair index is the 0-based index among the
+/// affected kinds of columns, not the table column index; COLUMN_CHARSET is a
+/// flat list in the same order.
+fn assign_column_charsets(
+    column_infos: &mut [ColumnInfo],
+    default_charset: Option<&DefaultCharset>,
+    column_charsets: Option<&[u32]>,
+    enum_and_set: bool,
+) -> CResult<()> {
+    let mut seq_index = 0usize;
+    for (column_index, column_info) in column_infos.iter_mut().enumerate() {
+        let raw_type = column_info.get_type().ok_or_else(|| {
+            ReError::Error(format!("column {} has no column type", column_index))
+        })?;
+        let real_type = get_real_type(raw_type, column_info.get_meta());
+        let parsed_type = column_type_from_u8(real_type)?;
+        let is_target = if enum_and_set {
+            matches!(parsed_type, SrcColumnType::Enum | SrcColumnType::Set)
+        } else {
+            is_character_type(real_type)?
+        };
+        if !is_target {
+            continue;
+        }
+
+        let charset = if let Some(charsets) = column_charsets {
+            *charsets.get(seq_index).ok_or_else(|| {
+                ReError::Error(format!(
+                    "column charset metadata missing entry for column {}",
+                    column_index
+                ))
+            })?
+        } else if let Some(default_charset) = default_charset {
+            default_charset
+                .charset_collations_pair
+                .iter()
+                .find(|(index, _)| *index as usize == seq_index)
+                .map(|(_, charset)| *charset)
+                .unwrap_or(default_charset.default_charset)
+        } else {
+            seq_index += 1;
+            continue;
+        };
+        column_info.set_charset(charset as u8);
+        seq_index += 1;
+    }
+
+    Ok(())
 }
 
 /// stores the signedness flags extracted from field
@@ -313,7 +353,7 @@ fn read_bitmap_reverted(
     bits_number /* is numeric_count */: usize,
     metadata_type: MetadataType,
     shard_column_info_maps: Arc<Mutex<&mut Vec<ColumnInfo>>>,
-) -> Result<Vec<bool>, io::Error> {
+) -> CResult<Vec<bool>> {
     let mut result: Vec<bool> = vec![false; bits_number];
     let bytes_number = (bits_number + 7) / 8;
     for i in 0..bytes_number {
@@ -330,26 +370,36 @@ fn read_bitmap_reverted(
     }
 
     /* update column_info */
-    //column count zise equals column_info_maps size
-    let colunm_count = shard_column_info_maps.lock().unwrap().len();
-    let mut column_info_maps = shard_column_info_maps.lock().unwrap();
+    let mut column_info_maps = lock_column_infos(&shard_column_info_maps)?;
+    let column_count = column_info_maps.len();
 
     if metadata_type == MetadataType::Signedness {
         let mut idx = 0usize;
-        for i in 0..colunm_count {
-            let item = column_info_maps.get(i);
-            if item.is_some() && is_numeric_type(item.unwrap().get_type().unwrap()) {
-                let unsigned = result[idx].clone();
-                column_info_maps.get_mut(i).unwrap().set_unsigned(unsigned);
+        for i in 0..column_count {
+            let raw_type = column_info_maps
+                .get(i)
+                .and_then(|item| item.get_type())
+                .ok_or_else(|| ReError::Error(format!("column {} has no column type", i)))?;
+            if is_numeric_type(raw_type)? {
+                let unsigned = *result.get(idx).ok_or_else(|| {
+                    ReError::Error(format!("signedness metadata missing entry for column {}", i))
+                })?;
+                column_info_maps
+                    .get_mut(i)
+                    .ok_or_else(|| ReError::Error(format!("column {} out of range", i)))?
+                    .set_unsigned(unsigned);
                 idx += 1;
             }
         }
     } else if metadata_type == MetadataType::ColumnVisibility {
-        for i in 0..colunm_count {
+        for i in 0..column_count {
+            let visible = *result.get(i).ok_or_else(|| {
+                ReError::Error(format!("visibility metadata missing entry for column {}", i))
+            })?;
             column_info_maps
                 .get_mut(i)
-                .unwrap()
-                .set_visibility(result[i].clone());
+                .ok_or_else(|| ReError::Error(format!("column {} out of range", i)))?
+                .set_visibility(visible);
         }
     }
 
@@ -360,7 +410,7 @@ fn read_bitmap_reverted(
 fn parse_default_charser(
     cursor: &mut Cursor<&[u8]>,
     metadata_type: MetadataType,
-) -> Result<DefaultCharset, ReError> {
+) -> CResult<DefaultCharset> {
     // get default_charset
     let (_, default_charset) = read_len_enc_num(cursor)?;
 
@@ -377,7 +427,7 @@ fn parse_int_array(
     cursor: &mut Cursor<&[u8]>,
     metadata_type: MetadataType,
     shard_column_info_maps: Option<Arc<Mutex<&mut Vec<ColumnInfo>>>>,
-) -> Result<Vec<u32>, ReError> {
+) -> CResult<Vec<u32>> {
     let mut result = Vec::new();
 
     while cursor.position() < cursor.get_ref().len() as u64 {
@@ -386,27 +436,40 @@ fn parse_int_array(
         result.push(col_index as u32);
     }
 
-    if shard_column_info_maps.is_some() {
-        let colunm_count = shard_column_info_maps.iter().len();
-
-        let _binding = shard_column_info_maps.unwrap();
-        let mut column_info_maps = _binding.lock().unwrap();
+    if let Some(binding) = shard_column_info_maps {
+        let mut column_info_maps = lock_column_infos(&binding)?;
+        let column_count = column_info_maps.len();
         if metadata_type == MetadataType::GeometryType {
             let mut idx = 0usize;
-            for i in 0..colunm_count {
-                let column = column_info_maps.get(i).unwrap();
-                let geometry_type: u8 = SrcColumnType::Geometry.into();
-                if column.get_type().unwrap() == geometry_type {
+            let geometry_type: u8 = SrcColumnType::Geometry.into();
+            for i in 0..column_count {
+                let column_type = column_info_maps
+                    .get(i)
+                    .and_then(|column| column.get_type())
+                    .ok_or_else(|| ReError::Error(format!("column {} has no column type", i)))?;
+                if column_type == geometry_type {
+                    let geo_type = *result.get(idx).ok_or_else(|| {
+                        ReError::Error(format!(
+                            "geometry type metadata missing entry for column {}",
+                            i
+                        ))
+                    })?;
                     column_info_maps
                         .get_mut(i)
-                        .unwrap()
-                        .set_geo_type(result[idx].clone());
+                        .ok_or_else(|| ReError::Error(format!("column {} out of range", i)))?
+                        .set_geo_type(geo_type);
                     idx += 1;
                 }
             }
         } else if metadata_type == MetadataType::SimplePrimaryKey {
-            for col_index in 0..result.len() {
-                column_info_maps.get_mut(col_index).unwrap().set_pk(true);
+            for &col_index in &result {
+                let column_info = column_info_maps.get_mut(col_index as usize).ok_or_else(|| {
+                    ReError::Error(format!(
+                        "simple primary key column index {} out of range",
+                        col_index
+                    ))
+                })?;
+                column_info.set_pk(true);
             }
         }
     }
@@ -416,25 +479,30 @@ fn parse_int_array(
 
 fn parse_int_map(
     cursor: &mut Cursor<&[u8]>,
-    _metadata_type: MetadataType,
-    _shard_column_info_maps: Option<Arc<Mutex<&mut Vec<ColumnInfo>>>>,
-) -> Result<Vec<(u32, u32)>, ReError> {
+    metadata_type: MetadataType,
+    shard_column_info_maps: Option<Arc<Mutex<&mut Vec<ColumnInfo>>>>,
+) -> CResult<Vec<(u32, u32)>> {
     let mut result = Vec::new();
-
-    // let (has_map, column_info_maps) = if shard_column_info_maps.is_some() {
-    //     (true, Some(shard_column_info_maps.unwrap().lock().unwrap()))
-    // } else {
-    //     (false, None)
-    // };
 
     while cursor.position() < cursor.get_ref().len() as u64 {
         let (_, col_index) = read_len_enc_num(cursor)?;
         let (_, col_charset) = read_len_enc_num(cursor)?;
         result.push((col_index as u32, col_charset as u32));
+    }
 
-        // if has_map && metadata_type  == MetadataType::PrimaryKeyWithPrefix {
-        //     column_info_maps.unwrap().get_mut(col_index as usize).unwrap().set_pk(true);
-        // }
+    if let Some(binding) = shard_column_info_maps {
+        if metadata_type == MetadataType::PrimaryKeyWithPrefix {
+            let mut column_info_maps = lock_column_infos(&binding)?;
+            for &(col_index, _) in &result {
+                let column_info = column_info_maps.get_mut(col_index as usize).ok_or_else(|| {
+                    ReError::Error(format!(
+                        "primary key column index {} out of range",
+                        col_index
+                    ))
+                })?;
+                column_info.set_pk(true);
+            }
+        }
     }
 
     Ok(result)
@@ -444,10 +512,10 @@ fn parse_string_array(
     cursor: &mut Cursor<&[u8]>,
     metadata_type: MetadataType,
     shard_column_info_maps: Arc<Mutex<&mut Vec<ColumnInfo>>>,
-) -> Result<Vec<String>, ReError> {
+) -> CResult<Vec<String>> {
     let mut result = Vec::new();
 
-    let mut column_info_maps = shard_column_info_maps.lock().unwrap();
+    let mut column_info_maps = lock_column_infos(&shard_column_info_maps)?;
     let mut i = 0usize;
     while cursor.position() < cursor.get_ref().len() as u64 {
         let name = read_len_enc_str_with_cursor(cursor)?;
@@ -455,7 +523,10 @@ fn parse_string_array(
 
         if metadata_type == MetadataType::ColumnName {
             /* update column_info */
-            column_info_maps.get_mut(i).unwrap().set_name(name.clone());
+            let column_info = column_info_maps.get_mut(i).ok_or_else(|| {
+                ReError::Error(format!("column name index {} out of range", i))
+            })?;
+            column_info.set_name(name);
         }
         i += 1;
     }
@@ -468,7 +539,7 @@ fn parse_type_values(
     _metadata_type: MetadataType,
     set: bool,
     shard_column_info_maps: Arc<Mutex<&mut Vec<ColumnInfo>>>,
-) -> Result<Vec<Vec<String>>, ReError> {
+) -> CResult<Vec<Vec<String>>> {
     let mut result = Vec::new();
     while cursor.position() < cursor.get_ref().len() as u64 {
         let (_, length) = read_len_enc_num(cursor)?;
@@ -480,24 +551,36 @@ fn parse_type_values(
         result.push(type_values);
     }
 
-    let mut column_info_maps = shard_column_info_maps.lock().unwrap();
-    let colunm_count = column_info_maps.len();
+    let mut column_info_maps = lock_column_infos(&shard_column_info_maps)?;
+    let column_count = column_info_maps.len();
     let mut idx = 0usize;
-    for i in 0..colunm_count {
-        let item = column_info_maps.get(i).unwrap();
+    for i in 0..column_count {
+        let (raw_type, meta) = {
+            let item = column_info_maps
+                .get(i)
+                .ok_or_else(|| ReError::Error(format!("column {} out of range", i)))?;
+            (
+                item.get_type()
+                    .ok_or_else(|| ReError::Error(format!("column {} has no column type", i)))?,
+                item.get_meta(),
+            )
+        };
 
-        let real_type = get_real_type(item.get_type().unwrap(), item.get_meta());
-        if set && SrcColumnType::try_from(real_type).unwrap() == SrcColumnType::Set {
+        let real_type = get_real_type(raw_type, meta);
+        let parsed_type = column_type_from_u8(real_type)?;
+        let matches = if set {
+            parsed_type == SrcColumnType::Set
+        } else {
+            parsed_type == SrcColumnType::Enum
+        };
+        if matches {
+            let values = result.get(idx).ok_or_else(|| {
+                ReError::Error(format!("type values metadata missing entry for column {}", i))
+            })?;
             column_info_maps
                 .get_mut(i)
-                .unwrap()
-                .set_enum_values(result[idx].clone());
-            idx += 1;
-        } else if !set && SrcColumnType::try_from(real_type).unwrap() == SrcColumnType::Enum {
-            column_info_maps
-                .get_mut(i)
-                .unwrap()
-                .set_enum_values(result[idx].clone());
+                .ok_or_else(|| ReError::Error(format!("column {} out of range", i)))?
+                .set_enum_values(values.clone());
             idx += 1;
         }
     }

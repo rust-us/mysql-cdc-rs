@@ -118,6 +118,7 @@ cargo test -p mysql-cdc-connection --test integration_tests -- --test-threads=1 
 
 ## 已知基线缺口
 
-- `binlog_row_metadata=FULL` 与 `binlog_checksum=NONE` 的组合解析测试尚未纳入基线，阻塞于解析器修复项（`get_real_type` 与校验和类型处理）
+- `binlog_checksum=NONE` 的解析测试尚未纳入基线，阻塞于校验和类型处理（`LogEventDecoder` 尚未按协商的 checksum 类型读取与校验）
+- `binlog_row_metadata=FULL` 的 CRC32 回归测试已纳入：`tests/events/8.0/table_map_full_metadata/` 与 `test_table_map_event_full_metadata`
 - 仓库尚未统一执行 `cargo fmt`，当前不把 `cargo fmt --check` 作为门禁
 - 在 macOS/arm64 上 MySQL 5.7 镜像需要 amd64 模拟；CI 默认使用 MySQL 8.0

@@ -224,11 +224,11 @@ impl TableMapEvent {
 
         // See https://mariadb.com/kb/en/library/rows_event_v1/#column-data-formats
         for idx in 0..column_types.len() {
-            let column_type = SrcColumnType::try_from(column_types[idx]).unwrap();
+            let column_type = column_type_from_u8(column_types[idx])?;
 
             let column_type = if column_type == SrcColumnType::Array {
                 let v = cursor.read_u8()?;
-                SrcColumnType::try_from(v).unwrap()
+                column_type_from_u8(v)?
             } else {
                 column_type
             };
@@ -327,8 +327,9 @@ impl TableMapEvent {
                     let len = cursor.read_u8()?;
                     x += len as u16;
 
+                    let real_type = get_real_type(SrcColumnType::VarString as u8, x);
                     _size += 2;
-                    (x, SrcColumnType::VarString)
+                    (x, column_type_from_u8(real_type)?)
                 }
                 SrcColumnType::String => {
                     let t = cursor.read_u8()? as u16;
@@ -337,8 +338,9 @@ impl TableMapEvent {
                     let len = cursor.read_u8()?;
                     x += len as u16;
 
+                    let real_type = get_real_type(SrcColumnType::String as u8, x);
                     _size += 2;
-                    (x, SrcColumnType::String)
+                    (x, column_type_from_u8(real_type)?)
                 }
                 // 类型的默认 meta 值， 包含 Tiny, Short, Int24, Long, LongLong...
                 _ => (0, column_type.clone()),
@@ -356,26 +358,21 @@ impl TableMapEvent {
         table_name: &str,
         column_count: usize,
         column_info_maps: &mut Vec<ColumnInfo>,
-    ) {
-        if table_cache_manager.is_some() {
-            let tm = table_cache_manager.unwrap();
-            if tm.contains(&table_name) {
+    ) -> CResult<()> {
+        if let Some(tm) = table_cache_manager {
+            if tm.contains(table_name) {
                 let cache_table_info = tm
-                    .get(&table_name)
-                    .expect(&format!("table_cache_manager get {} error", &table_name));
+                    .get(table_name)
+                    .ok_or_else(|| ReError::Error(format!("table_cache_manager get {} error", table_name)))?;
 
                 let _default_columns = vec![];
                 let columns = cache_table_info.get_columns().unwrap_or(&_default_columns);
                 if columns.len() == column_count {
                     for idx in 0..column_count {
-                        match columns.get(idx) {
-                            None => {}
-                            Some(column) => match column_info_maps.get_mut(idx) {
-                                None => {}
-                                Some(column_info) => {
-                                    column_info.set_name(column.get_name());
-                                }
-                            },
+                        if let (Some(column), Some(column_info)) =
+                            (columns.get(idx), column_info_maps.get_mut(idx))
+                        {
+                            column_info.set_name(column.get_name());
                         }
                     }
                 } else {
@@ -389,11 +386,66 @@ impl TableMapEvent {
                 }
             }
         }
+        Ok(())
     }
 }
 
-pub fn get_real_type(_type_: u8, _meta: u16) -> u8 {
-    todo!()
+/// Parse a raw column type byte into a `SrcColumnType`.
+pub(crate) fn column_type_from_u8(value: u8) -> CResult<SrcColumnType> {
+    SrcColumnType::try_from(value)
+        .map_err(|_| ReError::Error(format!("invalid column type: {}", value)))
+}
+
+/// Resolve the real column type from the column type and metadata stored in
+/// TABLE_MAP_EVENT.
+///
+/// MySQL packs ENUM/SET (and long CHAR fields, see MySQL bug #37426) into the
+/// `MYSQL_TYPE_STRING` metadata: the first metadata byte contains the real
+/// type, possibly with length bits packed into bits 4-5. `MYSQL_TYPE_VAR_STRING`
+/// metadata can also carry ENUM/SET as its real type. BIT and GEOMETRY keep
+/// their own type regardless of metadata bytes.
+pub fn get_real_type(type_: u8, meta: u16) -> u8 {
+    match type_ {
+        t if t == SrcColumnType::String as u8 => {
+            if meta < 256 {
+                return t;
+            }
+            let byte0 = (meta >> 8) as u8;
+            if byte0 == 0 {
+                return t;
+            }
+            let real_type = if (byte0 & 0x30) != 0x30 {
+                // a long CHAR() field: see MySQL bug #37426
+                byte0 | 0x30
+            } else {
+                byte0
+            };
+            match real_type {
+                x if x == SrcColumnType::Enum as u8
+                    || x == SrcColumnType::Set as u8
+                    || x == SrcColumnType::String as u8 => real_type,
+                _ => t,
+            }
+        }
+        t if t == SrcColumnType::VarString as u8 => {
+            if meta < 256 {
+                return t;
+            }
+            let byte0 = (meta >> 8) as u8;
+            match byte0 {
+                x if x == SrcColumnType::Enum as u8
+                    || x == SrcColumnType::Set as u8
+                    || x == SrcColumnType::String as u8
+                    || x == SrcColumnType::VarString as u8 => x,
+                _ => t,
+            }
+        }
+        t if t == SrcColumnType::Enum as u8
+            || t == SrcColumnType::Set as u8
+            || t == SrcColumnType::Bit as u8
+            || t == SrcColumnType::Geometry as u8 => t,
+        _ => type_,
+    }
 }
 
 impl Default for ColumnInfo {
@@ -416,10 +468,10 @@ impl Default for ColumnInfo {
 }
 
 impl ColumnInfo {
-    fn new(b_type: u8) -> Self {
-        ColumnInfo {
+    fn new(b_type: u8) -> CResult<Self> {
+        Ok(ColumnInfo {
             b_type: Some(b_type),
-            c_type: Some(SrcColumnType::try_from(b_type).unwrap()),
+            c_type: Some(column_type_from_u8(b_type)?),
             meta: 0,
             nullable: 0,
             name: "".to_string(),
@@ -430,7 +482,35 @@ impl ColumnInfo {
             geo_type: 0,
             visibility: false,
             array: false,
-        }
+        })
+    }
+
+    fn set_c_type(&mut self, c_type: SrcColumnType) {
+        self.c_type = Some(c_type);
+    }
+
+    pub fn get_charset(&self) -> u8 {
+        self.charset
+    }
+
+    pub fn is_pk(&self) -> bool {
+        self.pk
+    }
+
+    pub fn is_nullable(&self) -> bool {
+        self.nullable != 0
+    }
+
+    pub fn is_unsigned(&self) -> bool {
+        self.unsigned
+    }
+
+    pub fn get_geo_type(&self) -> u32 {
+        self.geo_type
+    }
+
+    pub fn get_set_enum_values(&self) -> &[String] {
+        self.set_enum_values.as_slice()
     }
 
     pub fn get_c_type(&self) -> Option<SrcColumnType> {
@@ -532,7 +612,12 @@ impl LogEvent for TableMapEvent {
         let table_name = read_string(cursor, table_name_length as usize)?;
         // term is le_u8, eq 0
         let term = cursor.read_u8()?;
-        assert_eq!(term, 0);
+        if term != 0 {
+            return Err(ReError::Error(format!(
+                "invalid table map event: expected null terminator after table name, got {}",
+                term
+            )));
+        }
         // cursor.seek(SeekFrom::Current(1))?;
 
         // Read column information
@@ -540,7 +625,7 @@ impl LogEvent for TableMapEvent {
         let mut /* type is Vec<u8>*/ column_types = vec![0u8; column_count as usize];
         cursor.read_exact(&mut column_types)?;
         for t in &column_types {
-            column_info_maps.push(ColumnInfo::new(*t));
+            column_info_maps.push(ColumnInfo::new(*t)?);
         }
         // filled column_info_maps#name
         TableMapEvent::filled_column_info(
@@ -549,7 +634,7 @@ impl LogEvent for TableMapEvent {
             &table_name,
             column_count as usize,
             &mut column_info_maps,
-        );
+        )?;
 
         // parse_metadata len
         let (_, _column_metadata_length) = read_len_enc_num(cursor)?;
@@ -557,17 +642,22 @@ impl LogEvent for TableMapEvent {
         let (_m_size, column_metadata_val, column_metadata) =
             TableMapEvent::parse_metadata(cursor, &column_types)?;
         for idx in 0..column_metadata_val.len() {
-            let column_info = column_info_maps.get_mut(idx).unwrap();
+            let column_info = column_info_maps.get_mut(idx).ok_or_else(|| {
+                ReError::Error(format!("table map metadata index {} out of range", idx))
+            })?;
             column_info.set_meta(column_metadata_val[idx]);
+            if let Some(resolved) = column_metadata.get(idx) {
+                column_info.set_c_type(resolved.clone());
+            }
         }
 
         let null_bitmap = read_bitmap_little_endian_bits(cursor, column_count as usize)?;
         for idx in 0..column_count as usize {
-            if null_bitmap[idx] == 0u8 {
-                let bit = null_bitmap[idx];
-                let column_info = column_info_maps.get_mut(idx).unwrap();
-                column_info.set_nullable(bit);
-            }
+            let bit = null_bitmap.get(idx).copied().unwrap_or(0);
+            let column_info = column_info_maps.get_mut(idx).ok_or_else(|| {
+                ReError::Error(format!("table map column index {} out of range", idx))
+            })?;
+            column_info.set_nullable(if bit != 0 { 1 } else { 0 });
         }
 
         let mut table_metadata = None;
@@ -585,8 +675,7 @@ impl LogEvent for TableMapEvent {
                 &mut extra_metadata_cursor,
                 &column_types,
                 shard_column_info_maps.clone(),
-            )
-            .unwrap();
+            )?;
 
             // Table metadata is supported in MySQL 5.6+ and MariaDB 10.5+.
             table_metadata = Some(extra_metadata);
@@ -638,6 +727,47 @@ mod test {
     #[test]
     fn test_1() {
         assert_eq!(1, 1);
+    }
+
+    #[test]
+    fn test_get_real_type() {
+        use crate::events::protocol::table_map_event::get_real_type;
+        use common::binlog::column::column_type::SrcColumnType;
+
+        let string = SrcColumnType::String as u8;
+        let var_string = SrcColumnType::VarString as u8;
+
+        // short CHAR: metadata first byte is the real type
+        assert_eq!(get_real_type(string, 0xFE0A), string);
+        // long CHAR(): real type is packed with the length high bits (bug #37426)
+        assert_eq!(get_real_type(string, 0xEE90), string);
+        assert_eq!(get_real_type(string, 0xCEFC), string);
+        // ENUM / SET stored as MYSQL_TYPE_STRING
+        assert_eq!(get_real_type(string, 0xF701), SrcColumnType::Enum as u8);
+        assert_eq!(get_real_type(string, 0xF801), SrcColumnType::Set as u8);
+
+        // MYSQL_TYPE_VAR_STRING keeps its type unless metadata encodes ENUM/SET
+        assert_eq!(get_real_type(var_string, 0x0400), var_string);
+        assert_eq!(get_real_type(var_string, 0xF701), SrcColumnType::Enum as u8);
+        assert_eq!(get_real_type(var_string, 0xF801), SrcColumnType::Set as u8);
+
+        // direct types are not reinterpreted from metadata bytes
+        assert_eq!(
+            get_real_type(SrcColumnType::Enum as u8, 0xF701),
+            SrcColumnType::Enum as u8
+        );
+        assert_eq!(
+            get_real_type(SrcColumnType::Set as u8, 0xF801),
+            SrcColumnType::Set as u8
+        );
+        assert_eq!(
+            get_real_type(SrcColumnType::Bit as u8, 0x0104),
+            SrcColumnType::Bit as u8
+        );
+        assert_eq!(
+            get_real_type(SrcColumnType::Geometry as u8, 4),
+            SrcColumnType::Geometry as u8
+        );
     }
 
     #[test]

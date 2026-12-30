@@ -207,7 +207,9 @@ pub fn read_bitmap_little_endian_bits(
             if index == bits_number {
                 break;
             }
-            result[index] = flag & (1 << y);
+            if (flag & (1 << y)) != 0 {
+                result[index] = 1;
+            }
         }
     }
 
