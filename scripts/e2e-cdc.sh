@@ -61,7 +61,7 @@ echo "start position: ${BINLOG_FILE}@${BINLOG_POS}"
 
 if [ "${CDC_E2E_SKIP_BUILD:-0}" != "1" ]; then
     echo "== building binlog_cli =="
-    cargo build -p binlog_cli
+    cargo build -p mysql-cdc-cli
 fi
 BIN="$ROOT/target/debug/binlog_cli"
 if [ ! -x "$BIN" ]; then

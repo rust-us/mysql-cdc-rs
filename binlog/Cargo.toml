@@ -1,10 +1,15 @@
 [package]
-name = "binlog"
+name = "mysql-cdc-binlog"
 version = { workspace = true }
+description = "MySQL binlog event parser and decoder"
 authors = { workspace = true }
 edition = { workspace = true }
 license = { workspace = true }
+repository.workspace = true
 publish = { workspace = true }
+
+[lib]
+name = "binlog"
 
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
 

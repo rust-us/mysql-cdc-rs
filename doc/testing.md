@@ -83,7 +83,7 @@ export CDC_TEST_MYSQL_PASSWORD=your_password
 脚本会生成临时测试配置并设置 `CDC_TEST_CONFIG` 与 `CDC_REQUIRE_MYSQL=1`，然后以单线程运行：
 
 ```bash
-cargo test -p connection --test integration_tests -- --test-threads=1 --nocapture
+cargo test -p mysql-cdc-connection --test integration_tests -- --test-threads=1 --nocapture
 ```
 
 测试覆盖：基础连接与查询、binlog 连接、binlog 流式读取、配置解析与错误处理。
@@ -107,7 +107,7 @@ cargo test -p connection --test integration_tests -- --test-threads=1 --nocaptur
 
 可用环境变量：
 
-- `CDC_E2E_SKIP_BUILD=1`：跳过 `cargo build -p binlog_cli`
+- `CDC_E2E_SKIP_BUILD=1`：跳过 `cargo build -p mysql-cdc-cli`
 - `CDC_TEST_MYSQL_*`：复用已有 MySQL，用法同集成测试
 
 ## 事件与样本

@@ -70,7 +70,7 @@ fn default_buffer_size() -> usize {
 ///
 /// # 编辑配置文件，填入你的 MySQL 服务器信息
 /// # 然后运行测试
-/// cargo test --package connection --test integration_tests
+/// cargo test --package mysql-cdc-connection --test integration_tests
 /// ```
 ///
 /// 也可以通过环境变量控制：

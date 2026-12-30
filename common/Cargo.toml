@@ -1,10 +1,15 @@
 [package]
-name = "common"
+name = "mysql-cdc-common"
 version = { workspace = true }
+description = "Shared configuration, error, logging and schema types for mysql-cdc-rs"
 authors = { workspace = true }
 edition = { workspace = true }
 license = { workspace = true }
+repository.workspace = true
 publish = { workspace = true }
+
+[lib]
+name = "common"
 
 [features]
 default = []

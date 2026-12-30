@@ -127,19 +127,35 @@
 
 ### 依赖方式
 
-本仓库是 Cargo workspace，包含 `binlog`、`connection`、`relay_log`、`common`、`binlog_cli` 等成员 crate，未发布为单一 `mysql-cdc-rs` 包。作为库使用时按路径或 git 引用所需成员 crate，例如：
+本仓库是 Cargo workspace，已发布到 crates.io 的包：
+
+| 包名 | 目录 |
+|---|---|
+| `mysql-cdc-memory` | `memory/` |
+| `mysql-cdc-common` | `common/` |
+| `mysql-cdc-binlog` | `binlog/` |
+| `mysql-cdc-connection` | `connection/` |
+| `mysql-cdc-relay-log` | `relay_log/` |
+| `mysql-cdc-cli` | `binlog_cli/`（二进制名 `binlog_cli`） |
+| `mysql-cdc-web` | `web/` |
+| `mysql-cdc-all` | `mysql_cdc_all/`（总入口 crate，re-export 核心库） |
+
+如需一次引入全部核心库，可添加 `mysql-cdc-all = "0.0.3"`，通过 `mysql_cdc_all::binlog::...` / `mysql_cdc_all::common::...` 使用。
+
+使用 `package` 别名可以让下面的示例继续使用 `binlog` / `common` 短名：
 
 ```toml
 [dependencies]
-binlog = { path = "../mysql-cdc-rs/binlog" }
-common = { path = "../mysql-cdc-rs/common" }
+binlog = { package = "mysql-cdc-binlog", version = "0.0.3" }
+common = { package = "mysql-cdc-common", version = "0.0.3" }
 ```
 
 ### 基本用法（解析 binlog 文件）
 
 ```rust
-use binlog::events::binlog_event::BinlogEvent;
-use binlog::factory::event_factory::{EventFactory, EventReaderOption, IEventFactory};
+use mysql_cdc_all::binlog::events::binlog_event::BinlogEvent;
+use mysql_cdc_all::binlog::factory::event_factory::{EventFactory, EventReaderOption, IEventFactory};
+// 也可按 package 别名直接使用 use binlog::... / use common::...
 
 fn main() -> Result<(), common::err::decode_error::ReError> {
     let input = std::fs::read("mysql-bin.000001")?;
@@ -205,7 +221,7 @@ cd mysql-cdc-rs
 cargo build --release
 
 # 编译 CLI 工具
-cargo build --release -p binlog_cli
+cargo build --release -p mysql-cdc-cli
 
 # 单元测试与离线测试
 cargo test --workspace

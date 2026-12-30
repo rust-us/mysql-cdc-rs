@@ -25,13 +25,13 @@
 
 ```bash
 # 编译 CLI
-cargo build --release -p binlog_cli
+cargo build --release -p mysql-cdc-cli
 
 # 查看帮助
 ./target/release/binlog_cli --help
 
 # 开发模式直接运行
-cargo run -p binlog_cli -- --help
+cargo run -p mysql-cdc-cli -- --help
 ```
 
 ### 生产环境安装
@@ -40,6 +40,9 @@ cargo run -p binlog_cli -- --help
 # 从 release 下载预编译二进制后
 chmod +x binlog_cli
 sudo mv binlog_cli /usr/local/bin/
+
+# 从 crates.io 安装
+cargo install mysql-cdc-cli
 
 # 或本地编译安装
 cargo install --path ./binlog_cli

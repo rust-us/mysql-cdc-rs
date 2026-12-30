@@ -9,7 +9,7 @@ This module provides MySQL connection functionality for the binlog parser.
 Most tests are unit tests that don't require external dependencies:
 
 ```bash
-cargo test -p connection --lib
+cargo test -p mysql-cdc-connection --lib
 ```
 
 ### Integration Tests with MySQL
@@ -57,7 +57,7 @@ To run manually:
 
    ```bash
    CDC_TEST_CONFIG=/tmp/cdc-test-config.toml CDC_REQUIRE_MYSQL=1 \
-     cargo test -p connection --test integration_tests -- --test-threads=1 --nocapture
+     cargo test -p mysql-cdc-connection --test integration_tests -- --test-threads=1 --nocapture
    ```
 
 ### Docker MySQL for Testing

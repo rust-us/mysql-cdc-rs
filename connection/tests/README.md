@@ -31,7 +31,7 @@
 
 3. 运行测试：
    ```bash
-   cargo test --package connection --test integration_tests
+   cargo test --package mysql-cdc-connection --test integration_tests
    ```
 
 ### 方式二：环境变量（备用）
@@ -44,7 +44,7 @@ export MYSQL_HOST=localhost
 export MYSQL_PORT=3306
 export MYSQL_USER=root
 export MYSQL_PASSWORD=your_password
-cargo test --package connection --test integration_tests
+cargo test --package mysql-cdc-connection --test integration_tests
 ```
 
 ## 配置选项说明
@@ -92,7 +92,7 @@ FLUSH PRIVILEGES;
 2. 或者不创建配置文件且不设置环境变量
 3. 或者运行时排除集成测试：
    ```bash
-   cargo test --package connection --lib
+   cargo test --package mysql-cdc-connection --lib
    ```
 
 ## 故障排除

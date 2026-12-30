@@ -203,19 +203,35 @@ cargo bench --bench aes_benchmark -- -n "AES Parallel"
 
 ### Dependencies
 
-This repository is a Cargo workspace containing the `binlog`, `connection`, `relay_log`, `common` and `binlog_cli` crates. It is not published as a single `mysql-cdc-rs` package. Depend on the member crates by path or git, for example:
+This repository is a Cargo workspace. Published crates on crates.io:
+
+| Package | Directory |
+|---|---|
+| `mysql-cdc-memory` | `memory/` |
+| `mysql-cdc-common` | `common/` |
+| `mysql-cdc-binlog` | `binlog/` |
+| `mysql-cdc-connection` | `connection/` |
+| `mysql-cdc-relay-log` | `relay_log/` |
+| `mysql-cdc-cli` | `binlog_cli/` (binary name `binlog_cli`) |
+| `mysql-cdc-web` | `web/` |
+| `mysql-cdc-all` | `mysql_cdc_all/` (umbrella re-export of the core libraries) |
+
+To use all core libraries through one dependency, add `mysql-cdc-all = "0.0.3"` and import via `mysql_cdc_all::binlog::...` / `mysql_cdc_all::common::...`.
+
+Add the member crates as `package` aliases so the source examples below keep the short `binlog` / `common` names:
 
 ```toml
 [dependencies]
-binlog = { path = "../mysql-cdc-rs/binlog" }
-common = { path = "../mysql-cdc-rs/common" }
+binlog = { package = "mysql-cdc-binlog", version = "0.0.3" }
+common = { package = "mysql-cdc-common", version = "0.0.3" }
 ```
 
 ### Basic Usage (parse a binlog file)
 
 ```rust
-use binlog::events::binlog_event::BinlogEvent;
-use binlog::factory::event_factory::{EventFactory, EventReaderOption, IEventFactory};
+use mysql_cdc_all::binlog::events::binlog_event::BinlogEvent;
+use mysql_cdc_all::binlog::factory::event_factory::{EventFactory, EventReaderOption, IEventFactory};
+// 也可按 package 别名直接使用 use binlog::... / use common::...
 
 fn main() -> Result<(), common::err::decode_error::ReError> {
     let input = std::fs::read("mysql-bin.000001")?;
@@ -281,7 +297,7 @@ cd mysql-cdc-rs
 cargo build --release
 
 # Build CLI tool
-cargo build --release -p binlog_cli
+cargo build --release -p mysql-cdc-cli
 
 # Unit and offline tests
 cargo test --workspace

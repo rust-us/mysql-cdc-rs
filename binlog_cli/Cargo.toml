@@ -1,11 +1,16 @@
 [package]
-name = "binlog_cli"
+name = "mysql-cdc-cli"
 version = { workspace = true }
 authors = { workspace = true }
 edition = { workspace = true }
 license = { workspace = true }
 publish = { workspace = true }
-description = "MySQL binlog tool impl with Rust"
+description = "Command-line MySQL CDC client built on mysql-cdc-rs"
+repository.workspace = true
+
+[[bin]]
+name = "binlog_cli"
+path = "src/main.rs"
 
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
 

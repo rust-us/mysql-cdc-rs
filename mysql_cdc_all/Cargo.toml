@@ -1,0 +1,15 @@
+[package]
+name = "mysql-cdc-all"
+version = { workspace = true }
+description = "Umbrella crate re-exporting the core mysql-cdc-rs libraries"
+authors = { workspace = true }
+edition = { workspace = true }
+license = { workspace = true }
+repository.workspace = true
+publish = { workspace = true }
+
+[dependencies]
+common = { workspace = true }
+binlog = { workspace = true }
+connection = { workspace = true }
+relay_log = { workspace = true }

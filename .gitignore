@@ -52,6 +52,7 @@ Cargo.lock
 .pi/
 .codegraph/
 openspec/
+AGENTS.md
 
 # Console control-plane H2 files (may contain lab passwords)
 data/
@@ -69,7 +70,5 @@ Thumbs.db
 # Logs
 logs/
 *.log
-
-
 
 

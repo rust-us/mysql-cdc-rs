@@ -15,25 +15,24 @@ members = [
     "./web",
     "./tests",
     "./relay_log",
+    "./mysql_cdc_all",
 ]
 
 [workspace.package]
 version = "0.0.3"
-description = "MYSQL CDC"
 authors = ["fengyang <yueny09@163.com>"]
 edition = "2021"
 license = "MIT OR Apache-2.0"
-readme = "README.md"
+repository = "https://github.com/rust-us/mysql-cdc-rs"
 publish = true
-include = ["src/", "LICENSE-*", "README.md", "README.en.md", "CHANGELOG.md", "COPYRIGHT"]
 
 # 统一管理三方lib的版本号
 [workspace.dependencies]
-connection = { path = "connection", version = "0.0.3" }
-memory = { path = "memory", version = "0.0.3" }
-common = { path = "common", version = "0.0.3" }
-binlog = { path = "binlog", version = "0.0.3" }
-relay_log = { path = "relay_log", version = "0.0.3" }
+connection = { package = "mysql-cdc-connection", path = "connection", version = "0.0.3" }
+memory = { package = "mysql-cdc-memory", path = "memory", version = "0.0.3" }
+common = { package = "mysql-cdc-common", path = "common", version = "0.0.3" }
+binlog = { package = "mysql-cdc-binlog", path = "binlog", version = "0.0.3" }
+relay_log = { package = "mysql-cdc-relay-log", path = "relay_log", version = "0.0.3" }
 
 tokio = {version = "1.38.0", features = ["full"]}
 tokio-stream = "0.1.15"

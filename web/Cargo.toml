@@ -1,14 +1,12 @@
 [package]
-name = "web"
+name = "mysql-cdc-web"
 version = { workspace = true }
-description.workspace = true
+description = "Web console service for mysql-cdc-rs"
 authors = { workspace = true }
 edition = { workspace = true }
 license = { workspace = true }
-readme.workspace = true
+repository.workspace = true
 publish = { workspace = true }
-#autobenches.workspace = true
-include.workspace = true
 
 [[bin]]
 name = "web"

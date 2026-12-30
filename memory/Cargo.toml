@@ -1,10 +1,15 @@
 [package]
-name = "memory"
+name = "mysql-cdc-memory"
 version = { workspace = true }
+description = "Memory buffer utilities for mysql-cdc-rs"
 authors = { workspace = true }
 edition = { workspace = true }
 license = { workspace = true }
+repository.workspace = true
 publish = { workspace = true }
+
+[lib]
+name = "memory"
 
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
 

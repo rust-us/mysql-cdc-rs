@@ -25,4 +25,4 @@ mysql_test_write_config "$CONFIG" cdc_test
 
 echo "== running connection integration tests against ${MYSQL_TEST_HOST}:${MYSQL_TEST_PORT} =="
 CDC_TEST_CONFIG="$CONFIG" CDC_REQUIRE_MYSQL=1 \
-    cargo test -p connection --test integration_tests -- --test-threads=1 --nocapture
+    cargo test -p mysql-cdc-connection --test integration_tests -- --test-threads=1 --nocapture

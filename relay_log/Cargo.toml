@@ -1,10 +1,15 @@
 [package]
-name = "relay_log"
+name = "mysql-cdc-relay-log"
 version = { workspace = true }
+description = "Relay log storage, pipeline, checkpoint and sinks for mysql-cdc-rs"
 authors = { workspace = true }
 edition = { workspace = true }
 license = { workspace = true }
+repository.workspace = true
 publish = { workspace = true }
+
+[lib]
+name = "relay_log"
 
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
 

@@ -1,10 +1,15 @@
 [package]
-name = "connection"
+name = "mysql-cdc-connection"
 version = { workspace = true }
+description = "MySQL protocol client and binlog replication connection"
 authors = { workspace = true }
 edition = { workspace = true }
 license = { workspace = true }
+repository.workspace = true
 publish = { workspace = true }
+
+[lib]
+name = "connection"
 
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
 
