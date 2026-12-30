@@ -404,6 +404,11 @@ pub(crate) fn column_type_from_u8(value: u8) -> CResult<SrcColumnType> {
 /// type, possibly with length bits packed into bits 4-5. `MYSQL_TYPE_VAR_STRING`
 /// metadata can also carry ENUM/SET as its real type. BIT and GEOMETRY keep
 /// their own type regardless of metadata bytes.
+/// 
+/// 覆盖 MYSQL_TYPE_STRING（含长 CHAR 的 #37426 编码及 ENUM/SET 提取）、VAR_STRING、ENUM、SET、BIT、GEOMETRY；
+/// parse_metadata 与 ColumnInfo.c_type 使用解析后的真实类型；
+/// 移除元数据路径中的 unwrap()/expect，改为返回 ReError；
+/// 修正 nullable 位图填充方向。
 pub fn get_real_type(type_: u8, meta: u16) -> u8 {
     match type_ {
         t if t == SrcColumnType::String as u8 => {

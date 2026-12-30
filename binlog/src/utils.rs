@@ -207,6 +207,8 @@ pub fn read_bitmap_little_endian_bits(
             if index == bits_number {
                 break;
             }
+            
+            // 位图辅助函数将置位结果规范化为 0/1，保证 nullable 与公开 null_bitmap 语义一致。
             if (flag & (1 << y)) != 0 {
                 result[index] = 1;
             }
