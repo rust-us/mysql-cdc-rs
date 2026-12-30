@@ -1,25 +1,30 @@
-use std::collections::{HashMap, VecDeque};
-use std::io::{Cursor, ErrorKind, Read};
-use std::sync::{Arc, RwLock};
+use crate::events::declare::log_event::EXTRA_ROW_INFO_HDR_BYTES;
+use crate::events::protocol::format_description_log_event::ROWS_HEADER_LEN_V2;
+use crate::events::protocol::table_map_event::TableMapEvent;
+use crate::row::actual_string_type::get_actual_string_type;
+use crate::row::decimal::parse_decimal;
+use crate::row::event_handler::RowEventHandlerRegistry;
+use crate::row::monitoring::{MonitoringConfig, RowParsingMonitor};
+use crate::row::performance::{
+    read_bitmap_zero_copy, OptimizedRowParser, RowDataPool, RowParsingStats,
+};
+use crate::row::row_data::{RowData, UpdateRowData};
+use crate::row::rows::{ExtraDataType, RowEventVersion};
+use crate::utils::{
+    parse_bit, parse_blob, parse_date, parse_date_time, parse_date_time2, parse_string, parse_time,
+    parse_time2, parse_timestamp, parse_timestamp2, parse_year,
+};
+use crate::utils::{read_bitmap_little_endian, read_len_enc_num, read_string};
+use crate::{ExtraData, ExtraDataFormat, Flags, Payload};
 use byteorder::{LittleEndian, ReadBytesExt};
 use bytes::Buf;
-use tracing::error;
 use common::binlog::column::column_type::SrcColumnType;
 use common::binlog::column::column_value::SrcColumnValue;
 use common::err::decode_error::ReError;
-use crate::utils::{parse_bit, parse_blob, parse_date, parse_date_time, parse_date_time2, parse_string, parse_time, parse_time2, parse_timestamp, parse_timestamp2, parse_year};
-use crate::events::protocol::table_map_event::TableMapEvent;
-use crate::{ExtraData, ExtraDataFormat, Flags, Payload};
-use crate::events::declare::log_event::EXTRA_ROW_INFO_HDR_BYTES;
-use crate::events::protocol::format_description_log_event::ROWS_HEADER_LEN_V2;
-use crate::row::actual_string_type::get_actual_string_type;
-use crate::row::decimal::parse_decimal;
-use crate::row::row_data::{RowData, UpdateRowData};
-use crate::row::rows::{ExtraDataType, RowEventVersion};
-use crate::row::event_handler::RowEventHandlerRegistry;
-use crate::row::performance::{OptimizedRowParser, RowDataPool, RowParsingStats, read_bitmap_zero_copy};
-use crate::row::monitoring::{RowParsingMonitor, MonitoringConfig};
-use crate::utils::{read_bitmap_little_endian, read_len_enc_num, read_string};
+use std::collections::{HashMap, VecDeque};
+use std::io::{Cursor, ErrorKind, Read};
+use std::sync::{Arc, RwLock};
+use tracing::error;
 
 /// `PARTIAL_UPDATE_ROWS_EVENT` 中 `value_options` 的 bit0:
 /// 表示 after-image 中可能存在 partial JSON diff。
@@ -47,61 +52,69 @@ impl TableMapCache {
     }
 
     pub fn insert(&self, table_id: u64, table_map: TableMapEvent) -> Result<(), ReError> {
-        let mut cache = self.cache.write()
-            .map_err(|_| ReError::String("Failed to acquire write lock on table map cache".to_string()))?;
-        let mut order = self.insertion_order.write()
-            .map_err(|_| ReError::String("Failed to acquire write lock on insertion order".to_string()))?;
-        
+        let mut cache = self.cache.write().map_err(|_| {
+            ReError::String("Failed to acquire write lock on table map cache".to_string())
+        })?;
+        let mut order = self.insertion_order.write().map_err(|_| {
+            ReError::String("Failed to acquire write lock on insertion order".to_string())
+        })?;
+
         // If key already exists, remove it from order first
         if cache.contains_key(&table_id) {
             order.retain(|&x| x != table_id);
         }
-        
+
         // Simple LRU: if cache is full, remove oldest entry
         if cache.len() >= self.max_size && !cache.contains_key(&table_id) {
             if let Some(oldest_key) = order.pop_front() {
                 cache.remove(&oldest_key);
             }
         }
-        
+
         cache.insert(table_id, table_map);
         order.push_back(table_id);
         Ok(())
     }
 
     pub fn get(&self, table_id: u64) -> Result<Option<TableMapEvent>, ReError> {
-        let cache = self.cache.read()
-            .map_err(|_| ReError::String("Failed to acquire read lock on table map cache".to_string()))?;
+        let cache = self.cache.read().map_err(|_| {
+            ReError::String("Failed to acquire read lock on table map cache".to_string())
+        })?;
         Ok(cache.get(&table_id).cloned())
     }
 
     pub fn get_with_stats(&self, table_id: u64) -> Result<(Option<TableMapEvent>, bool), ReError> {
-        let cache = self.cache.read()
-            .map_err(|_| ReError::String("Failed to acquire read lock on table map cache".to_string()))?;
+        let cache = self.cache.read().map_err(|_| {
+            ReError::String("Failed to acquire read lock on table map cache".to_string())
+        })?;
         let result = cache.get(&table_id).cloned();
         let is_hit = result.is_some();
         Ok((result, is_hit))
     }
 
     pub fn contains(&self, table_id: u64) -> Result<bool, ReError> {
-        let cache = self.cache.read()
-            .map_err(|_| ReError::String("Failed to acquire read lock on table map cache".to_string()))?;
+        let cache = self.cache.read().map_err(|_| {
+            ReError::String("Failed to acquire read lock on table map cache".to_string())
+        })?;
         Ok(cache.contains_key(&table_id))
     }
 
     pub fn clear(&self) -> Result<(), ReError> {
-        let mut cache = self.cache.write()
-            .map_err(|_| ReError::String("Failed to acquire write lock on table map cache".to_string()))?;
-        let mut order = self.insertion_order.write()
-            .map_err(|_| ReError::String("Failed to acquire write lock on insertion order".to_string()))?;
+        let mut cache = self.cache.write().map_err(|_| {
+            ReError::String("Failed to acquire write lock on table map cache".to_string())
+        })?;
+        let mut order = self.insertion_order.write().map_err(|_| {
+            ReError::String("Failed to acquire write lock on insertion order".to_string())
+        })?;
         cache.clear();
         order.clear();
         Ok(())
     }
 
     pub fn size(&self) -> Result<usize, ReError> {
-        let cache = self.cache.read()
-            .map_err(|_| ReError::String("Failed to acquire read lock on table map cache".to_string()))?;
+        let cache = self.cache.read().map_err(|_| {
+            ReError::String("Failed to acquire read lock on table map cache".to_string())
+        })?;
         Ok(cache.len())
     }
 }
@@ -134,7 +147,7 @@ impl RowParser {
     pub fn with_default_cache() -> Self {
         Self::new(1000) // Default cache size
     }
-    
+
     /// Create a new parser with optimizations disabled (for compatibility)
     pub fn new_legacy(cache_size: usize) -> Self {
         let mut parser = Self::new(cache_size);
@@ -154,32 +167,32 @@ impl RowParser {
             enable_optimizations: true,
         }
     }
-    
+
     /// Enable or disable performance optimizations
     pub fn set_optimizations_enabled(&mut self, enabled: bool) {
         self.enable_optimizations = enabled;
     }
-    
+
     /// Get a mutable reference to the event handler registry
     pub fn event_handlers_mut(&mut self) -> &mut RowEventHandlerRegistry {
         &mut self.event_handlers
     }
-    
+
     /// Get a reference to the event handler registry
     pub fn event_handlers(&self) -> &RowEventHandlerRegistry {
         &self.event_handlers
     }
-    
+
     /// Get parsing statistics
     pub fn get_stats(&self) -> &RowParsingStats {
         &self.stats
     }
-    
+
     /// Reset parsing statistics
     pub fn reset_stats(&mut self) {
         self.stats.reset();
     }
-    
+
     /// Clear the row data pool
     pub fn clear_row_pool(&mut self) {
         self.row_pool.clear();
@@ -216,7 +229,11 @@ impl RowParser {
     }
 
     /// Register a table map event in the local cache
-    pub fn register_table_map(&self, table_id: u64, table_map: TableMapEvent) -> Result<(), ReError> {
+    pub fn register_table_map(
+        &self,
+        table_id: u64,
+        table_map: TableMapEvent,
+    ) -> Result<(), ReError> {
         self.table_cache.insert(table_id, table_map)
     }
 
@@ -226,7 +243,10 @@ impl RowParser {
     }
 
     /// Get table map from local cache with cache statistics tracking
-    pub fn get_table_map_with_stats(&mut self, table_id: u64) -> Result<Option<TableMapEvent>, ReError> {
+    pub fn get_table_map_with_stats(
+        &mut self,
+        table_id: u64,
+    ) -> Result<Option<TableMapEvent>, ReError> {
         let (result, is_hit) = self.table_cache.get_with_stats(table_id)?;
         if is_hit {
             self.monitor.record_cache_hit();
@@ -243,7 +263,8 @@ impl RowParser {
         table_id: u64,
         columns_present: &[bool],
     ) -> Result<Vec<RowData>, ReError> {
-        let table_map = self.get_table_map(table_id)?
+        let table_map = self
+            .get_table_map(table_id)?
             .ok_or_else(|| ReError::String(TABLE_MAP_NOT_FOUND.to_string()))?;
 
         // Notify handlers that table processing is starting
@@ -294,7 +315,8 @@ impl RowParser {
         before_image: &[bool],
         after_image: &[bool],
     ) -> Result<Vec<UpdateRowData>, ReError> {
-        let table_map = self.get_table_map(table_id)?
+        let table_map = self
+            .get_table_map(table_id)?
             .ok_or_else(|| ReError::String(TABLE_MAP_NOT_FOUND.to_string()))?;
 
         // Notify handlers that table processing is starting
@@ -315,15 +337,15 @@ impl RowParser {
                 cells_included_before_update,
             )?;
 
-            let row_after_update = self.parse_row(
-                cursor,
-                &table_map,
-                after_image,
-                cells_included_after_update,
-            )?;
+            let row_after_update =
+                self.parse_row(cursor, &table_map, after_image, cells_included_after_update)?;
 
             // Notify handlers of the update event
-            if let Err(e) = self.event_handlers.process_update(&table_map, &row_before_update, &row_after_update) {
+            if let Err(e) = self.event_handlers.process_update(
+                &table_map,
+                &row_before_update,
+                &row_after_update,
+            ) {
                 self.event_handlers.on_error(&table_map, &e).ok();
                 self.event_handlers.process_table_end(&table_map).ok(); // Try to cleanup
                 self.monitor.record_error(&e, Some(&table_map), false);
@@ -331,7 +353,8 @@ impl RowParser {
             }
 
             // Create UpdateRowData with difference detection enabled for better performance analysis
-            let update_row = UpdateRowData::new_with_difference_detection(row_before_update, row_after_update);
+            let update_row =
+                UpdateRowData::new_with_difference_detection(row_before_update, row_after_update);
             rows.push(update_row);
         }
 
@@ -370,7 +393,8 @@ impl RowParser {
         before_image: &[bool],
         after_image: &[bool],
     ) -> Result<Vec<UpdateRowData>, ReError> {
-        let table_map = self.get_table_map(table_id)?
+        let table_map = self
+            .get_table_map(table_id)?
             .ok_or_else(|| ReError::String(TABLE_MAP_NOT_FOUND.to_string()))?;
 
         // partial_bits 的位序 = 表中 JSON 列的出现顺序(不是全部列)
@@ -411,12 +435,8 @@ impl RowParser {
             };
 
             // 3) after-image
-            let mut row_after_update = self.parse_row(
-                cursor,
-                &table_map,
-                after_image,
-                cells_included_after_update,
-            )?;
+            let mut row_after_update =
+                self.parse_row(cursor, &table_map, after_image, cells_included_after_update)?;
 
             // 4) JSON 列还原
             for (bit_index, &column_index) in json_columns.iter().enumerate() {
@@ -450,7 +470,11 @@ impl RowParser {
             let update_row = UpdateRowData::new(row_before_update, row_after_update);
 
             // Notify handlers of the update event
-            if let Err(e) = self.event_handlers.process_update(&table_map, &update_row.before_update, &update_row.after_update) {
+            if let Err(e) = self.event_handlers.process_update(
+                &table_map,
+                &update_row.before_update,
+                &update_row.after_update,
+            ) {
                 self.event_handlers.on_error(&table_map, &e).ok();
                 self.event_handlers.process_table_end(&table_map).ok(); // Try to cleanup
                 return Err(e);
@@ -479,7 +503,8 @@ impl RowParser {
         enable_difference_detection: bool,
         partial_columns: Option<&[usize]>,
     ) -> Result<Vec<UpdateRowData>, ReError> {
-        let table_map = self.get_table_map(table_id)?
+        let table_map = self
+            .get_table_map(table_id)?
             .ok_or_else(|| ReError::String(TABLE_MAP_NOT_FOUND.to_string()))?;
 
         // Notify handlers that table processing is starting
@@ -494,7 +519,7 @@ impl RowParser {
 
         while cursor.has_remaining() {
             let start_time = std::time::Instant::now();
-            
+
             let row_before_update = self.parse_row(
                 cursor,
                 &table_map,
@@ -502,12 +527,8 @@ impl RowParser {
                 cells_included_before_update,
             )?;
 
-            let row_after_update = self.parse_row(
-                cursor,
-                &table_map,
-                after_image,
-                cells_included_after_update,
-            )?;
+            let row_after_update =
+                self.parse_row(cursor, &table_map, after_image, cells_included_after_update)?;
 
             // Create UpdateRowData based on configuration
             let update_row = if let Some(columns) = partial_columns {
@@ -522,14 +543,18 @@ impl RowParser {
             };
 
             // Notify handlers of the update event
-            if let Err(e) = self.event_handlers.process_update(&table_map, &update_row.before_update, &update_row.after_update) {
+            if let Err(e) = self.event_handlers.process_update(
+                &table_map,
+                &update_row.before_update,
+                &update_row.after_update,
+            ) {
                 self.event_handlers.on_error(&table_map, &e).ok();
                 self.event_handlers.process_table_end(&table_map).ok(); // Try to cleanup
                 return Err(e);
             }
 
             rows.push(update_row);
-            
+
             // Update performance statistics
             let parse_time = start_time.elapsed().as_nanos() as u64;
             self.stats.add_row(0, parse_time); // We don't track bytes for update rows separately
@@ -562,7 +587,7 @@ impl RowParser {
         let mut incremental_updates = Vec::with_capacity(update_rows.len());
         for mut update_row in update_rows {
             let incremental = update_row.to_incremental_update();
-            
+
             // Only include if there are actual changes or if we want all updates
             if !changed_columns_only || incremental.changed_count() > 0 {
                 incremental_updates.push(incremental);
@@ -582,7 +607,7 @@ impl RowParser {
     ) -> Result<RowData, ReError> {
         let start_time = std::time::Instant::now();
         let start_pos = cursor.position();
-        
+
         let result = if self.enable_optimizations {
             // Use optimized zero-copy bitmap parsing
             let null_bitmap_data = read_bitmap_zero_copy(cursor, cells_included)?;
@@ -597,24 +622,29 @@ impl RowParser {
             // Use legacy parsing for compatibility
             self.parse_row_legacy(cursor, table_map, columns_present, cells_included)
         };
-        
+
         // Update statistics
         let end_pos = cursor.position();
         let bytes_processed = end_pos - start_pos;
         let parse_time_duration = start_time.elapsed();
         let parse_time_ns = parse_time_duration.as_nanos() as u64;
-        
+
         // Update legacy stats for backward compatibility
         self.stats.add_row(bytes_processed, parse_time_ns);
-        
+
         // Update comprehensive monitoring if row parsing was successful
         if let Ok(ref row_data) = result {
-            self.monitor.record_row_parsed(table_map, row_data, parse_time_duration, bytes_processed);
+            self.monitor.record_row_parsed(
+                table_map,
+                row_data,
+                parse_time_duration,
+                bytes_processed,
+            );
         }
-        
+
         result
     }
-    
+
     /// Legacy row parsing method for compatibility
     fn parse_row_legacy(
         &self,
@@ -663,7 +693,7 @@ impl RowParser {
     pub fn cache_size(&self) -> Result<usize, ReError> {
         self.table_cache.size()
     }
-    
+
     /// Parse row data list for INSERT events with handler notifications
     pub fn parse_insert_rows(
         &mut self,
@@ -671,7 +701,8 @@ impl RowParser {
         table_id: u64,
         columns_present: &[bool],
     ) -> Result<Vec<RowData>, ReError> {
-        let table_map = self.get_table_map(table_id)?
+        let table_map = self
+            .get_table_map(table_id)?
             .ok_or_else(|| ReError::String(TABLE_MAP_NOT_FOUND.to_string()))?;
 
         // Notify handlers that table processing is starting
@@ -705,7 +736,11 @@ impl RowParser {
                     } else {
                         error!("IO error during row parsing: {:?}", io_error);
                         self.event_handlers.process_table_end(&table_map).ok(); // Try to cleanup
-                        self.monitor.record_error(&ReError::IoError(io_error.kind().into()), Some(&table_map), false);
+                        self.monitor.record_error(
+                            &ReError::IoError(io_error.kind().into()),
+                            Some(&table_map),
+                            false,
+                        );
                         return Err(ReError::IoError(io_error));
                     }
                 }
@@ -728,7 +763,7 @@ impl RowParser {
 
         Ok(rows)
     }
-    
+
     /// Parse row data list for DELETE events with handler notifications
     pub fn parse_delete_rows(
         &mut self,
@@ -736,7 +771,8 @@ impl RowParser {
         table_id: u64,
         columns_present: &[bool],
     ) -> Result<Vec<RowData>, ReError> {
-        let table_map = self.get_table_map(table_id)?
+        let table_map = self
+            .get_table_map(table_id)?
             .ok_or_else(|| ReError::String(TABLE_MAP_NOT_FOUND.to_string()))?;
 
         // Notify handlers that table processing is starting
@@ -770,7 +806,11 @@ impl RowParser {
                     } else {
                         error!("IO error during row parsing: {:?}", io_error);
                         self.event_handlers.process_table_end(&table_map).ok(); // Try to cleanup
-                        self.monitor.record_error(&ReError::IoError(io_error.kind().into()), Some(&table_map), false);
+                        self.monitor.record_error(
+                            &ReError::IoError(io_error.kind().into()),
+                            Some(&table_map),
+                            false,
+                        );
                         return Err(ReError::IoError(io_error));
                     }
                 }
@@ -901,9 +941,7 @@ fn parse_cell(
         SrcColumnType::DateTime => SrcColumnValue::DateTime(parse_date_time(cursor, metadata)?),
         // MySQL 5.6.4+ types. Supported from MariaDB 10.1.2.
         SrcColumnType::Time2 => SrcColumnValue::Time(parse_time2(cursor, metadata)?),
-        SrcColumnType::Timestamp2 => {
-            SrcColumnValue::Timestamp(parse_timestamp2(cursor, metadata)?)
-        }
+        SrcColumnType::Timestamp2 => SrcColumnValue::Timestamp(parse_timestamp2(cursor, metadata)?),
         SrcColumnType::DateTime2 => SrcColumnValue::DateTime(parse_date_time2(cursor, metadata)?),
         /* MySQL-specific data types */
         SrcColumnType::Geometry => SrcColumnValue::Blob(parse_blob(cursor, metadata)?),
@@ -949,7 +987,7 @@ fn parse_extra_data(cursor: &mut Cursor<&[u8]>) -> Result<ExtraData, ReError> {
             val, fmt
         )));
     }
-    
+
     let extra_data_format = match fmt {
         0x00 => ExtraDataFormat::NDB,
         0x40 => ExtraDataFormat::OPEN1,
@@ -979,37 +1017,36 @@ fn parse_extra_data(cursor: &mut Cursor<&[u8]>) -> Result<ExtraData, ReError> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    
 
     #[test]
     fn test_table_map_cache() {
         let cache = TableMapCache::new(2);
-        
+
         // Test empty cache
         assert_eq!(cache.size().unwrap(), 0);
         assert!(!cache.contains(1).unwrap());
-        
+
         // Test insertion
         let table_map = TableMapEvent::default();
         cache.insert(1, table_map.clone()).unwrap();
         assert_eq!(cache.size().unwrap(), 1);
         assert!(cache.contains(1).unwrap());
-        
+
         // Test retrieval
         let retrieved = cache.get(1).unwrap();
         assert!(retrieved.is_some());
-        
+
         // Test cache limit (LRU behavior)
         let table_map2 = TableMapEvent::default();
         let table_map3 = TableMapEvent::default();
         cache.insert(2, table_map2).unwrap();
         cache.insert(3, table_map3).unwrap(); // Should evict table_id 1
-        
+
         assert_eq!(cache.size().unwrap(), 2);
         assert!(!cache.contains(1).unwrap()); // Should be evicted
         assert!(cache.contains(2).unwrap());
         assert!(cache.contains(3).unwrap());
-        
+
         // Test clear
         cache.clear().unwrap();
         assert_eq!(cache.size().unwrap(), 0);
@@ -1019,7 +1056,7 @@ mod tests {
     fn test_row_parser_creation() {
         let parser = RowParser::new(100);
         assert_eq!(parser.cache_size().unwrap(), 0);
-        
+
         let default_parser = RowParser::with_default_cache();
         assert_eq!(default_parser.cache_size().unwrap(), 0);
     }
@@ -1028,10 +1065,10 @@ mod tests {
     fn test_row_parser_optimizations() {
         let mut parser = RowParser::new(100);
         assert!(parser.enable_optimizations);
-        
+
         parser.set_optimizations_enabled(false);
         assert!(!parser.enable_optimizations);
-        
+
         parser.set_optimizations_enabled(true);
         assert!(parser.enable_optimizations);
     }
@@ -1041,7 +1078,7 @@ mod tests {
         let mut parser = RowParser::new(100);
         let stats = parser.get_stats();
         assert_eq!(stats.rows_parsed, 0);
-        
+
         parser.reset_stats();
         let stats_after_reset = parser.get_stats();
         assert_eq!(stats_after_reset.rows_parsed, 0);
@@ -1051,13 +1088,13 @@ mod tests {
     fn test_get_bits_number() {
         let bitmap = vec![true, false, true, true, false];
         assert_eq!(get_bits_number(&bitmap), 3);
-        
+
         let empty_bitmap = vec![];
         assert_eq!(get_bits_number(&empty_bitmap), 0);
-        
+
         let all_false = vec![false, false, false];
         assert_eq!(get_bits_number(&all_false), 0);
-        
+
         let all_true = vec![true, true, true];
         assert_eq!(get_bits_number(&all_true), 3);
     }

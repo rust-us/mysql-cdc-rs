@@ -1,5 +1,5 @@
-use std::collections::HashMap;
 use common::err::decode_error::ReError;
+use std::collections::HashMap;
 
 /// Enhanced character set converter with support for multiple MySQL charsets
 pub struct CharsetConverter {
@@ -42,7 +42,7 @@ impl CharsetConverter {
             charset_mappings: HashMap::new(),
             conversion_cache: HashMap::new(),
         };
-        
+
         converter.register_default_charsets();
         converter
     }
@@ -147,49 +147,38 @@ impl CharsetConverter {
     }
 
     /// Convert string data from a specific charset to UTF-8
-    pub fn convert_string(&mut self, data: &[u8], charset_id: Option<u16>) -> Result<String, ReError> {
+    pub fn convert_string(
+        &mut self,
+        data: &[u8],
+        charset_id: Option<u16>,
+    ) -> Result<String, ReError> {
         let charset_id = charset_id.unwrap_or(self.get_default_charset_id());
-        
+
         // Check cache first
         let cache_key = (charset_id, data.to_vec());
         if let Some(cached_result) = self.conversion_cache.get(&cache_key) {
             return Ok(cached_result.clone());
         }
 
-        let charset_info = self.charset_mappings.get(&charset_id)
+        let charset_info = self
+            .charset_mappings
+            .get(&charset_id)
             .ok_or_else(|| ReError::String(format!("Unknown charset ID: {}", charset_id)))?;
 
         let result = match &charset_info.encoding {
-            CharsetEncoding::Utf8 | CharsetEncoding::Utf8mb4 => {
-                self.convert_utf8(data)
-            }
-            CharsetEncoding::Latin1 => {
-                self.convert_latin1(data)
-            }
-            CharsetEncoding::Ascii => {
-                self.convert_ascii(data)
-            }
-            CharsetEncoding::Binary => {
-                self.convert_binary(data)
-            }
-            CharsetEncoding::Gbk => {
-                self.convert_gbk(data)
-            }
-            CharsetEncoding::Big5 => {
-                self.convert_big5(data)
-            }
-            CharsetEncoding::Sjis => {
-                self.convert_sjis(data)
-            }
-            CharsetEncoding::Euckr => {
-                self.convert_euckr(data)
-            }
-            CharsetEncoding::Cp1252 => {
-                self.convert_cp1252(data)
-            }
-            CharsetEncoding::Custom(name) => {
-                Err(ReError::String(format!("Custom charset '{}' not implemented", name)))
-            }
+            CharsetEncoding::Utf8 | CharsetEncoding::Utf8mb4 => self.convert_utf8(data),
+            CharsetEncoding::Latin1 => self.convert_latin1(data),
+            CharsetEncoding::Ascii => self.convert_ascii(data),
+            CharsetEncoding::Binary => self.convert_binary(data),
+            CharsetEncoding::Gbk => self.convert_gbk(data),
+            CharsetEncoding::Big5 => self.convert_big5(data),
+            CharsetEncoding::Sjis => self.convert_sjis(data),
+            CharsetEncoding::Euckr => self.convert_euckr(data),
+            CharsetEncoding::Cp1252 => self.convert_cp1252(data),
+            CharsetEncoding::Custom(name) => Err(ReError::String(format!(
+                "Custom charset '{}' not implemented",
+                name
+            ))),
         };
 
         // Cache the result if successful
@@ -300,18 +289,22 @@ impl CharsetConverter {
     }
 
     /// Fallback for multibyte character sets (returns UTF-8 lossy conversion)
-    fn convert_multibyte_fallback(&self, data: &[u8], charset_name: &str) -> Result<String, ReError> {
+    fn convert_multibyte_fallback(
+        &self,
+        data: &[u8],
+        charset_name: &str,
+    ) -> Result<String, ReError> {
         // Try UTF-8 first
         if let Ok(utf8_str) = String::from_utf8(data.to_vec()) {
             return Ok(utf8_str);
         }
-        
+
         // Fallback to lossy conversion
         let result = String::from_utf8_lossy(data).to_string();
-        
+
         // Log a warning about the fallback
         tracing::warn!("Using lossy conversion for {} charset", charset_name);
-        
+
         Ok(result)
     }
 
@@ -322,7 +315,8 @@ impl CharsetConverter {
 
     /// Get charset ID by name
     pub fn get_charset_id_by_name(&self, name: &str) -> Option<u16> {
-        self.charset_mappings.iter()
+        self.charset_mappings
+            .iter()
             .find(|(_, info)| info.name == name)
             .map(|(id, _)| *id)
     }
@@ -334,7 +328,8 @@ impl CharsetConverter {
 
     /// Get default charset ID
     pub fn get_default_charset_id(&self) -> u16 {
-        self.get_charset_id_by_name(&self.default_charset).unwrap_or(33) // UTF-8
+        self.get_charset_id_by_name(&self.default_charset)
+            .unwrap_or(33) // UTF-8
     }
 
     /// Set default charset
@@ -386,7 +381,9 @@ impl CharsetConverter {
 
     /// Validate that data is valid for the given charset
     pub fn validate_charset_data(&self, data: &[u8], charset_id: u16) -> Result<(), ReError> {
-        let charset_info = self.charset_mappings.get(&charset_id)
+        let charset_info = self
+            .charset_mappings
+            .get(&charset_id)
             .ok_or_else(|| ReError::String(format!("Unknown charset ID: {}", charset_id)))?;
 
         match &charset_info.encoding {
@@ -429,9 +426,9 @@ impl CharsetUtils {
     pub fn get_max_char_length(charset_id: u16) -> u8 {
         match charset_id {
             1 | 28 | 95 | 129 => 2, // Big5, GBK, CP932, EUC-KR
-            33 => 3,                 // UTF-8
-            45 => 4,                 // UTF-8MB4
-            _ => 1,                  // Single-byte charsets
+            33 => 3,                // UTF-8
+            45 => 4,                // UTF-8MB4
+            _ => 1,                 // Single-byte charsets
         }
     }
 
@@ -477,11 +474,11 @@ mod tests {
     #[test]
     fn test_charset_detection() {
         let converter = CharsetConverter::new("utf8mb4");
-        
+
         // UTF-8 BOM
         let utf8_bom = &[0xEF, 0xBB, 0xBF, b'H', b'e', b'l', b'l', b'o'];
         assert_eq!(converter.detect_charset(utf8_bom), Some(33));
-        
+
         // ASCII data
         let ascii_data = b"Hello, World!";
         assert_eq!(converter.detect_charset(ascii_data), Some(11));
@@ -491,10 +488,10 @@ mod tests {
     fn test_charset_utils() {
         assert!(CharsetUtils::is_multibyte_charset(33)); // UTF-8
         assert!(!CharsetUtils::is_multibyte_charset(8)); // Latin-1
-        
+
         assert_eq!(CharsetUtils::get_max_char_length(45), 4); // UTF-8MB4
-        assert_eq!(CharsetUtils::get_max_char_length(8), 1);  // Latin-1
-        
+        assert_eq!(CharsetUtils::get_max_char_length(8), 1); // Latin-1
+
         assert!(CharsetUtils::charset_names_equal("utf-8", "utf8"));
         assert!(CharsetUtils::charset_names_equal("UTF_8", "utf8"));
     }

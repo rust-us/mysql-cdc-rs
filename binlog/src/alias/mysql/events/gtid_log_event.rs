@@ -1,17 +1,17 @@
-use std::collections::HashMap;
-use std::io::{Cursor, Read};
-use byteorder::{LittleEndian, ReadBytesExt};
-use crate::events::event_header::Header;
-use serde::Serialize;
-use common::err::CResult;
-use common::err::decode_error::ReError;
 use crate::alias::mysql::gtid::gtid::Gtid;
 use crate::alias::mysql::gtid::uuid::Uuid;
 use crate::decoder::table_cache_manager::TableCacheManager;
 use crate::events::declare::log_event::LogEvent;
+use crate::events::event_header::Header;
 use crate::events::event_raw::HeaderRef;
 use crate::events::log_context::LogContextRef;
 use crate::events::protocol::table_map_event::TableMapEvent;
+use byteorder::{LittleEndian, ReadBytesExt};
+use common::err::decode_error::ReError;
+use common::err::CResult;
+use serde::Serialize;
+use std::collections::HashMap;
+use std::io::{Cursor, Read};
 
 pub const LOGICAL_TIMESTAMP_TYPE_CODE: u8 = 2;
 
@@ -81,7 +81,9 @@ impl GtidLogEvent {
 
         let lt_type = cursor.read_u8()?;
 
-        let (last_committed, sequence_number, checksum) = match lt_type == LOGICAL_TIMESTAMP_TYPE_CODE {
+        let (last_committed, sequence_number, checksum) = match lt_type
+            == LOGICAL_TIMESTAMP_TYPE_CODE
+        {
             true => {
                 let last_committed = cursor.read_i64::<LittleEndian>()?;
                 let sequence_number = cursor.read_i64::<LittleEndian>()?;
@@ -99,15 +101,16 @@ impl GtidLogEvent {
 
                     (last_committed, sequence_number, checksum)
                 }
-            },
-            false=> {
+            }
+            false => {
                 let checksum = cursor.read_u32::<LittleEndian>()?;
 
                 (0, 0, checksum)
-            },
+            }
         };
 
-        Ok((flags,
+        Ok((
+            flags,
             source_id,
             transaction_id,
             lt_type,
@@ -139,19 +142,18 @@ impl LogEvent for GtidLogEvent {
         self.header.get_event_length() as i32
     }
 
-    fn parse(cursor: &mut Cursor<&[u8]>,
-             header: HeaderRef, _context: LogContextRef,
-             _table_map: Option<&HashMap<u64, TableMapEvent>>,
-             _table_cache_manager: Option<&TableCacheManager>,) -> Result<Self, ReError> where Self: Sized {
-        let (
-            flags,
-            source_id,
-            transaction_id,
-            lt_type,
-            last_committed,
-            sequence_number,
-            checksum,
-        ) = GtidLogEvent::parse_events_gtid(cursor, header.clone()).unwrap();
+    fn parse(
+        cursor: &mut Cursor<&[u8]>,
+        header: HeaderRef,
+        _context: LogContextRef,
+        _table_map: Option<&HashMap<u64, TableMapEvent>>,
+        _table_cache_manager: Option<&TableCacheManager>,
+    ) -> Result<Self, ReError>
+    where
+        Self: Sized,
+    {
+        let (flags, source_id, transaction_id, lt_type, last_committed, sequence_number, checksum) =
+            GtidLogEvent::parse_events_gtid(cursor, header.clone()).unwrap();
 
         header.borrow_mut().update_checksum(checksum);
 

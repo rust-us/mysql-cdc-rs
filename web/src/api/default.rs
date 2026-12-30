@@ -1,6 +1,6 @@
+use crate::api::result::R;
 use actix_files::NamedFile;
 use actix_web::{get, HttpResponse, Responder};
-use crate::api::result::R;
 
 /// http://127.0.0.1:8080/
 #[get("/")]

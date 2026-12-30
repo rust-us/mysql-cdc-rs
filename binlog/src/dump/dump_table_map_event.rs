@@ -1,6 +1,6 @@
-use serde::Serialize;
-use common::binlog::column::column_type::SrcColumnType;
 use crate::events::BuildType;
+use common::binlog::column::column_type::SrcColumnType;
+use serde::Serialize;
 
 /// dump insert 数据之前声明的表结构信息
 #[derive(Debug, Serialize, PartialEq, Eq, Clone)]
@@ -28,8 +28,14 @@ pub struct DumpTableMapEvent {
 }
 
 impl DumpTableMapEvent {
-    pub fn new(database_name: String, table_name: String, columns_number: u64, column_metadata_type: Vec<SrcColumnType>,
-               null_bitmap: Vec<u8>, default_charset: u32) -> Self {
+    pub fn new(
+        database_name: String,
+        table_name: String,
+        columns_number: u64,
+        column_metadata_type: Vec<SrcColumnType>,
+        null_bitmap: Vec<u8>,
+        default_charset: u32,
+    ) -> Self {
         DumpTableMapEvent {
             database_name,
             table_name,

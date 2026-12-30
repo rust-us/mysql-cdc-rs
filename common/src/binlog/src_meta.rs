@@ -19,7 +19,7 @@ impl SrcMeta {
             src_type,
             url,
             username,
-            password
+            password,
         }
     }
 }

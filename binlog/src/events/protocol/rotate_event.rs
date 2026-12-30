@@ -1,17 +1,17 @@
+use crate::decoder::table_cache_manager::TableCacheManager;
 use crate::events::checksum_type::ST_COMMON_PAYLOAD_CHECKSUM_LEN;
-use crate::events::event_header::Header;
-use crate::events::log_context::{ILogContext, LogContextRef};
 use crate::events::declare::log_event::LogEvent;
+use crate::events::event_header::Header;
+use crate::events::event_raw::HeaderRef;
+use crate::events::log_context::{ILogContext, LogContextRef};
 use crate::events::protocol::format_description_log_event::LOG_EVENT_HEADER_LEN;
+use crate::events::protocol::table_map_event::TableMapEvent;
 use crate::utils::read_variable_len_string;
 use byteorder::{LittleEndian, ReadBytesExt};
 use common::err::decode_error::ReError;
 use serde::Serialize;
 use std::collections::HashMap;
 use std::io::{Cursor, Read};
-use crate::decoder::table_cache_manager::TableCacheManager;
-use crate::events::event_raw::HeaderRef;
-use crate::events::protocol::table_map_event::TableMapEvent;
 
 /// 最后一个rotate event用于说明下一个binlog文件。
 /// Last event in a binlog file which points to next binlog file.
@@ -61,7 +61,10 @@ impl LogEvent for RotateEvent {
         context: LogContextRef,
         _table_map: Option<&HashMap<u64, TableMapEvent>>,
         _table_cache_manager: Option<&TableCacheManager>,
-    ) -> Result<RotateEvent, ReError> where Self: Sized {
+    ) -> Result<RotateEvent, ReError>
+    where
+        Self: Sized,
+    {
         let _context = context.borrow();
         let post_header_len = _context
             .get_format_description()
@@ -88,7 +91,6 @@ impl LogEvent for RotateEvent {
         ))
     }
 }
-
 
 #[cfg(test)]
 mod tests {

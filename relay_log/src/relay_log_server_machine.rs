@@ -5,10 +5,10 @@ use chrono::Local;
 use lazy_static::lazy_static;
 use tracing::{info, warn};
 
+use crate::relay_log::RelayLog;
 use binlog::events::binlog_event::BinlogEvent;
 use common::err::CResult;
 use common::schema::rc_task::RcTask;
-use crate::relay_log::RelayLog;
 
 lazy_static! {
     static ref INS: RelayLogServerMachine = RelayLogServerMachine {

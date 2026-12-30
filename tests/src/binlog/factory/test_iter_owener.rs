@@ -2,27 +2,25 @@ use common::err::decode_error::ReError;
 
 /// 转移所有权的 Iter
 pub struct TestOwenerIter {
-    data: Vec<Vec<u8>>
+    data: Vec<Vec<u8>>,
 }
 
 impl TestOwenerIter {
     pub fn new(data: Vec<Vec<u8>>) -> Self {
-        TestOwenerIter {
-            data,
-        }
+        TestOwenerIter { data }
     }
 
     pub fn iter(&self) -> impl Iterator<Item = Result<Vec<u8>, ReError>> {
         TestOwenerIterIterator {
             index: 0,
-            items: self.data.clone()
+            items: self.data.clone(),
         }
     }
 }
 
 pub struct TestOwenerIterIterator {
     index: usize,
-    items: Vec<Vec<u8>>
+    items: Vec<Vec<u8>>,
 }
 
 impl Iterator for TestOwenerIterIterator {

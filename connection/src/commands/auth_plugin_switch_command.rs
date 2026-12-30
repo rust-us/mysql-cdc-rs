@@ -1,7 +1,7 @@
-use std::io;
-use std::io::{Cursor, Write};
 use crate::bytes::encrypt_password;
 use crate::declar::auth_plugin_names::AuthPlugin;
+use std::io;
+use std::io::{Cursor, Write};
 
 pub struct AuthPluginSwitchCommand {
     pub password: String,

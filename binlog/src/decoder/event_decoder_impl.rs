@@ -1,19 +1,19 @@
-use nom::{
-    bytes::complete::take,
-    combinator::map,
-    IResult,
-    multi::{many0, many_m_n},
-    number::complete::{le_u16, le_u32, le_u64, le_u8},
-    sequence::tuple,
-};
+use crate::events::event_raw::HeaderRef;
+use crate::events::protocol::format_description_log_event::LOG_EVENT_HEADER_LEN;
+use crate::events::{query, DupHandlingFlags, EmptyFlags, IncidentEventType, OptFlags};
 use crate::{
     events::binlog_event::BinlogEvent,
     events::event_header::Header,
     utils::{extract_string, read_null_term_string, read_variable_len_string},
 };
-use crate::events::{DupHandlingFlags, EmptyFlags, IncidentEventType, OptFlags, query};
-use crate::events::event_raw::HeaderRef;
-use crate::events::protocol::format_description_log_event::LOG_EVENT_HEADER_LEN;
+use nom::{
+    bytes::complete::take,
+    combinator::map,
+    multi::{many0, many_m_n},
+    number::complete::{le_u16, le_u32, le_u64, le_u8},
+    sequence::tuple,
+    IResult,
+};
 
 fn extract_many_fields<'a>(
     input: &'a [u8],
@@ -25,8 +25,11 @@ fn extract_many_fields<'a>(
     let (i, field_name_lengths) = map(take(num_fields), |s: &[u8]| s.to_vec())(input)?;
     let total_len: u64 = field_name_lengths.iter().sum::<u8>() as u64 + num_fields as u64;
     let (i, raw_field_names) = take(total_len)(i)?;
-    let (_, field_names) =
-        many_m_n(num_fields as usize, num_fields as usize, read_null_term_string)(raw_field_names)?;
+    let (_, field_names) = many_m_n(
+        num_fields as usize,
+        num_fields as usize,
+        read_null_term_string,
+    )(raw_field_names)?;
     let (i, table_name) = map(take(table_name_length + 1), |s: &[u8]| extract_string(s))(i)?;
     let (i, schema_name) = map(take(schema_length + 1), |s: &[u8]| extract_string(s))(i)?;
     let (i, file_name) = map(
@@ -88,7 +91,13 @@ pub fn parse_load<'a>(input: &'a [u8], header: HeaderRef) -> IResult<&'a [u8], B
         escape_empty: (flags >> 4) % 2 == 1,
     })(i)?;
     let (i, (field_name_lengths, field_names, table_name, schema_name, file_name)) =
-        extract_many_fields(i, header.clone(), num_fields, table_name_length, schema_length)?;
+        extract_many_fields(
+            i,
+            header.clone(),
+            num_fields,
+            table_name_length,
+            schema_length,
+        )?;
     let (i, checksum) = le_u32(i)?;
     Ok((
         i,
@@ -117,11 +126,15 @@ pub fn parse_load<'a>(input: &'a [u8], header: HeaderRef) -> IResult<&'a [u8], B
     ))
 }
 
-pub fn parse_file_data<'a>(input: &'a [u8], header: HeaderRef) -> IResult<&'a [u8], (u32, String, u32)> {
+pub fn parse_file_data<'a>(
+    input: &'a [u8],
+    header: HeaderRef,
+) -> IResult<&'a [u8], (u32, String, u32)> {
     let (i, file_id) = le_u32(input)?;
-    let (i, block_data) = map(take(header.borrow().get_event_length() - LOG_EVENT_HEADER_LEN as u32 - 4 - 4), |s: &[u8]| {
-        extract_string(s)
-    })(i)?;
+    let (i, block_data) = map(
+        take(header.borrow().get_event_length() - LOG_EVENT_HEADER_LEN as u32 - 4 - 4),
+        |s: &[u8]| extract_string(s),
+    )(i)?;
     let (i, checksum) = le_u32(i)?;
     Ok((i, (file_id, block_data, checksum)))
 }
@@ -139,7 +152,10 @@ pub fn parse_create_file<'a>(input: &'a [u8], header: HeaderRef) -> IResult<&'a 
     ))
 }
 
-pub fn parse_append_block<'a>(input: &'a [u8], header: HeaderRef) -> IResult<&'a [u8], BinlogEvent> {
+pub fn parse_append_block<'a>(
+    input: &'a [u8],
+    header: HeaderRef,
+) -> IResult<&'a [u8], BinlogEvent> {
     let (i, (file_id, block_data, checksum)) = parse_file_data(input, header.clone())?;
     Ok((
         i,
@@ -176,7 +192,9 @@ pub fn parse_delete_file<'a>(input: &'a [u8], header: HeaderRef) -> IResult<&'a 
 
 pub fn extract_from_prev<'a>(input: &'a [u8]) -> IResult<&'a [u8], (u8, String)> {
     let (i, len) = le_u8(input)?;
-    map(take(len), move |s| (len, read_variable_len_string(s, len as usize)))(i)
+    map(take(len), move |s| {
+        (len, read_variable_len_string(s, len as usize))
+    })(i)
 }
 
 pub fn parse_new_load<'a>(input: &'a [u8], header: HeaderRef) -> IResult<&'a [u8], BinlogEvent> {
@@ -194,7 +212,13 @@ pub fn parse_new_load<'a>(input: &'a [u8], header: HeaderRef) -> IResult<&'a [u8
         ignore: (flags >> 3) % 2 == 1,
     })(i)?;
     let (i, (field_name_lengths, field_names, table_name, schema_name, file_name)) =
-        extract_many_fields(i, header.clone(), num_fields, table_name_length, schema_length)?;
+        extract_many_fields(
+            i,
+            header.clone(),
+            num_fields,
+            table_name_length,
+            schema_length,
+        )?;
     let (i, checksum) = le_u32(i)?;
     Ok((
         i,
@@ -304,7 +328,10 @@ pub fn parse_rand<'a>(input: &'a [u8], header: HeaderRef) -> IResult<&'a [u8], B
 //     }
 // }
 
-pub fn parse_begin_load_query<'a>(input: &'a [u8], header: HeaderRef) -> IResult<&'a [u8], BinlogEvent> {
+pub fn parse_begin_load_query<'a>(
+    input: &'a [u8],
+    header: HeaderRef,
+) -> IResult<&'a [u8], BinlogEvent> {
     let (i, (file_id, block_data, checksum)) = parse_file_data(input, header.clone())?;
     Ok((
         i,
@@ -317,7 +344,10 @@ pub fn parse_begin_load_query<'a>(input: &'a [u8], header: HeaderRef) -> IResult
     ))
 }
 
-pub fn parse_execute_load_query<'a>(input: &'a [u8], header: HeaderRef) -> IResult<&'a [u8], BinlogEvent> {
+pub fn parse_execute_load_query<'a>(
+    input: &'a [u8],
+    header: HeaderRef,
+) -> IResult<&'a [u8], BinlogEvent> {
     let (
         i,
         (
@@ -349,7 +379,13 @@ pub fn parse_execute_load_query<'a>(input: &'a [u8], header: HeaderRef) -> IResu
     let (i, _) = take(1usize)(i)?;
     let (i, query) = map(
         take(
-            header.borrow().get_event_length() - LOG_EVENT_HEADER_LEN as u32 - 26 - status_vars_length as u32 - schema_length as u32 - 1 - 4,
+            header.borrow().get_event_length()
+                - LOG_EVENT_HEADER_LEN as u32
+                - 26
+                - status_vars_length as u32
+                - schema_length as u32
+                - 1
+                - 4,
         ),
         |s: &[u8]| extract_string(s),
     )(i)?;
@@ -400,15 +436,20 @@ pub fn parse_incident<'a>(input: &'a [u8], header: HeaderRef) -> IResult<&'a [u8
 
 pub fn parse_heartbeat<'a>(input: &'a [u8], header: HeaderRef) -> IResult<&'a [u8], BinlogEvent> {
     let (i, checksum) = le_u32(input)?;
-    Ok((i, BinlogEvent::Heartbeat {
-        header: Header::copy(header),
-        checksum
-    }))
+    Ok((
+        i,
+        BinlogEvent::Heartbeat {
+            header: Header::copy(header),
+            checksum,
+        },
+    ))
 }
 
 pub fn parse_row_query<'a>(input: &'a [u8], header: HeaderRef) -> IResult<&'a [u8], BinlogEvent> {
     let (i, length) = le_u8(input)?;
-    let (i, query_text) = map(take(length), |s: &[u8]| read_variable_len_string(s, length as usize))(i)?;
+    let (i, query_text) = map(take(length), |s: &[u8]| {
+        read_variable_len_string(s, length as usize)
+    })(i)?;
     let (i, checksum) = le_u32(i)?;
     Ok((
         i,

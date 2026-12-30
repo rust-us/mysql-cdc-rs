@@ -1,6 +1,6 @@
+use common::binlog::column::column_value::{Date, DateTime, Time};
 use serde::Serialize;
 use std::collections::HashMap;
-use common::binlog::column::column_value::{Date, DateTime, Time};
 
 /// Unified column value type that combines SrcColumnValue functionality
 /// with enhanced type support and extensibility
@@ -8,32 +8,32 @@ use common::binlog::column::column_value::{Date, DateTime, Time};
 pub enum ColumnValue {
     // Null value
     Null,
-    
+
     // Numeric types
     TinyInt(i8),
     SmallInt(i16),
     MediumInt(i32),
     Int(i32),
     BigInt(i64),
-    
+
     // Unsigned numeric types
     UTinyInt(u8),
     USmallInt(u16),
     UMediumInt(u32),
     UInt(u32),
     UBigInt(u64),
-    
+
     // Floating point types
     Float(f32),
     Double(f64),
     Decimal(String),
-    
+
     // String types
     Char(String),
     VarChar(String),
     Binary(Vec<u8>),
     VarBinary(Vec<u8>),
-    
+
     // Text and blob types
     TinyText(String),
     Text(String),
@@ -43,27 +43,27 @@ pub enum ColumnValue {
     Blob(Vec<u8>),
     MediumBlob(Vec<u8>),
     LongBlob(Vec<u8>),
-    
+
     // Bit type
     Bit(Vec<bool>),
-    
+
     // Enum and Set types
     Enum(u32),
     Set(u64),
-    
+
     // Date and time types
     Year(u16),
     Date(Date),
     Time(Time),
     DateTime(DateTime),
     Timestamp(u64), // millis from unix time
-    
+
     // JSON type (MySQL 5.7+)
     Json(serde_json::Value),
-    
+
     // Geometry type
     Geometry(Vec<u8>),
-    
+
     // Custom/Extended types for future extensibility
     Custom {
         type_name: String,
@@ -129,16 +129,25 @@ impl ColumnValue {
             ColumnValue::SmallInt(_) | ColumnValue::USmallInt(_) => 2,
             ColumnValue::MediumInt(_) | ColumnValue::UMediumInt(_) => 3,
             ColumnValue::Int(_) | ColumnValue::UInt(_) | ColumnValue::Float(_) => 4,
-            ColumnValue::BigInt(_) | ColumnValue::UBigInt(_) | ColumnValue::Double(_) | ColumnValue::Timestamp(_) => 8,
+            ColumnValue::BigInt(_)
+            | ColumnValue::UBigInt(_)
+            | ColumnValue::Double(_)
+            | ColumnValue::Timestamp(_) => 8,
             ColumnValue::Year(_) => 2,
             ColumnValue::Date(_) => 3,
             ColumnValue::Time(_) => 3,
             ColumnValue::DateTime(_) => 8,
             ColumnValue::Decimal(s) => s.len(),
             ColumnValue::Char(s) | ColumnValue::VarChar(s) => s.len(),
-            ColumnValue::TinyText(s) | ColumnValue::Text(s) | ColumnValue::MediumText(s) | ColumnValue::LongText(s) => s.len(),
+            ColumnValue::TinyText(s)
+            | ColumnValue::Text(s)
+            | ColumnValue::MediumText(s)
+            | ColumnValue::LongText(s) => s.len(),
             ColumnValue::Binary(b) | ColumnValue::VarBinary(b) => b.len(),
-            ColumnValue::TinyBlob(b) | ColumnValue::Blob(b) | ColumnValue::MediumBlob(b) | ColumnValue::LongBlob(b) => b.len(),
+            ColumnValue::TinyBlob(b)
+            | ColumnValue::Blob(b)
+            | ColumnValue::MediumBlob(b)
+            | ColumnValue::LongBlob(b) => b.len(),
             ColumnValue::Geometry(b) => b.len(),
             ColumnValue::Bit(bits) => (bits.len() + 7) / 8,
             ColumnValue::Enum(_) => 4,
@@ -153,7 +162,7 @@ impl ColumnValue {
 impl From<common::binlog::column::column_value::SrcColumnValue> for ColumnValue {
     fn from(src: common::binlog::column::column_value::SrcColumnValue) -> Self {
         use common::binlog::column::column_value::SrcColumnValue;
-        
+
         match src {
             SrcColumnValue::TinyInt(v) => ColumnValue::UTinyInt(v),
             SrcColumnValue::SmallInt(v) => ColumnValue::USmallInt(v),
@@ -184,7 +193,10 @@ mod tests {
     #[test]
     fn test_column_value_type_name() {
         assert_eq!(ColumnValue::TinyInt(42).type_name(), "TINYINT".to_string());
-        assert_eq!(ColumnValue::VarChar("test".to_string()).type_name(), "VARCHAR".to_string());
+        assert_eq!(
+            ColumnValue::VarChar("test".to_string()).type_name(),
+            "VARCHAR".to_string()
+        );
         assert_eq!(ColumnValue::Null.type_name(), "NULL".to_string());
     }
 

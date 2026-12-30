@@ -1,6 +1,6 @@
-use std::{fmt, io};
-use std::fmt::Display;
 use serde::Serialize;
+use std::fmt::Display;
+use std::{fmt, io};
 
 #[derive(Debug, Serialize, Clone)]
 pub struct Interval {
@@ -22,11 +22,8 @@ impl Display for Interval {
 }
 
 impl Interval {
-    pub fn new(start: u64, end: u64,) -> Interval {
-        Interval {
-            start,
-            end
-        }
+    pub fn new(start: u64, end: u64) -> Interval {
+        Interval { start, end }
     }
 
     /// Checks if the [start, end) interval is valid and creates it.
@@ -50,7 +47,7 @@ impl Interval {
         self.start
     }
 
-    pub fn set_start(&mut self, start:u64) {
+    pub fn set_start(&mut self, start: u64) {
         self.start = start;
     }
 
@@ -58,7 +55,7 @@ impl Interval {
         self.end
     }
 
-    pub fn set_end(&mut self, end:u64) {
+    pub fn set_end(&mut self, end: u64) {
         self.end = end;
     }
 }

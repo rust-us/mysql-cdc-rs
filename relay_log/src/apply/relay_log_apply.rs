@@ -1,5 +1,2 @@
-
 /// todo
-pub struct RelayLogApply {
-
-}
+pub struct RelayLogApply {}

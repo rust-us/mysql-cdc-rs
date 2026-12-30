@@ -1,8 +1,8 @@
-use byteorder::{LittleEndian, ReadBytesExt};
-use std::io::{Cursor, Read};
-use binlog::utils::{read_null_term_string_with_cursor, read_string};
-use common::err::CResult;
 use crate::declar::capability_flags;
+use binlog::utils::{read_null_term_string_with_cursor, read_string};
+use byteorder::{LittleEndian, ReadBytesExt};
+use common::err::CResult;
+use std::io::{Cursor, Read};
 
 #[derive(Debug)]
 pub struct HandshakePacket {

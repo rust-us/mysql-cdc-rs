@@ -1,4 +1,3 @@
-
 /// Command types are included in body headers to identify the commands
 pub enum CommandType {
     Sleep = 0,

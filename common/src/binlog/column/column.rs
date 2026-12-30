@@ -1,5 +1,5 @@
-use std::borrow::Cow;
 use crate::binlog::column::column_type::SrcColumnType;
+use std::borrow::Cow;
 
 /// Represents MySql Column (column packet).
 #[derive(Debug, Clone, Eq, PartialEq)]

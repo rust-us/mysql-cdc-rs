@@ -1,9 +1,9 @@
-use std::collections::HashMap;
-use std::time::{Duration, Instant};
-use serde::{Deserialize, Serialize};
-use common::err::decode_error::ReError;
 use crate::events::protocol::table_map_event::TableMapEvent;
 use crate::row::row_data::{RowData, UpdateRowData};
+use common::err::decode_error::ReError;
+use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
+use std::time::{Duration, Instant};
 
 /// Comprehensive row parsing monitoring and statistics system
 #[derive(Debug, Clone)]
@@ -288,23 +288,28 @@ impl RowParsingMonitor {
     /// Record an INSERT operation
     pub fn record_insert_operation(&mut self, table_map: &TableMapEvent, rows: &[RowData]) {
         self.basic_stats.insert_operations += 1;
-        
+
         if self.config.enable_table_metrics {
             let table_key = self.get_table_key(table_map);
-            let metrics = self.table_metrics.entry(table_key).or_insert_with(|| {
-                TableMetrics {
+            let metrics = self
+                .table_metrics
+                .entry(table_key)
+                .or_insert_with(|| TableMetrics {
                     table_name: table_map.get_table_name(),
                     database_name: table_map.get_database_name(),
                     ..Default::default()
-                }
-            });
+                });
             metrics.operations.inserts += rows.len() as u64;
             metrics.last_processed = Some(Instant::now());
         }
     }
 
     /// Record an UPDATE operation
-    pub fn record_update_operation(&mut self, table_map: &TableMapEvent, updates: &[UpdateRowData]) {
+    pub fn record_update_operation(
+        &mut self,
+        table_map: &TableMapEvent,
+        updates: &[UpdateRowData],
+    ) {
         self.basic_stats.update_operations += 1;
 
         // Analyze update complexity if enabled
@@ -313,16 +318,17 @@ impl RowParsingMonitor {
                 self.analyze_update_complexity(update);
             }
         }
-        
+
         if self.config.enable_table_metrics {
             let table_key = self.get_table_key(table_map);
-            let metrics = self.table_metrics.entry(table_key).or_insert_with(|| {
-                TableMetrics {
+            let metrics = self
+                .table_metrics
+                .entry(table_key)
+                .or_insert_with(|| TableMetrics {
                     table_name: table_map.get_table_name(),
                     database_name: table_map.get_database_name(),
                     ..Default::default()
-                }
-            });
+                });
             metrics.operations.updates += updates.len() as u64;
             metrics.last_processed = Some(Instant::now());
         }
@@ -331,34 +337,48 @@ impl RowParsingMonitor {
     /// Record a DELETE operation
     pub fn record_delete_operation(&mut self, table_map: &TableMapEvent, rows: &[RowData]) {
         self.basic_stats.delete_operations += 1;
-        
+
         if self.config.enable_table_metrics {
             let table_key = self.get_table_key(table_map);
-            let metrics = self.table_metrics.entry(table_key).or_insert_with(|| {
-                TableMetrics {
+            let metrics = self
+                .table_metrics
+                .entry(table_key)
+                .or_insert_with(|| TableMetrics {
                     table_name: table_map.get_table_name(),
                     database_name: table_map.get_database_name(),
                     ..Default::default()
-                }
-            });
+                });
             metrics.operations.deletes += rows.len() as u64;
             metrics.last_processed = Some(Instant::now());
         }
     }
 
     /// Record an error during parsing
-    pub fn record_error(&mut self, error: &ReError, table_map: Option<&TableMapEvent>, is_recoverable: bool) {
+    pub fn record_error(
+        &mut self,
+        error: &ReError,
+        table_map: Option<&TableMapEvent>,
+        is_recoverable: bool,
+    ) {
         self.error_stats.total_errors += 1;
 
         // Categorize error by type
         let error_type = self.categorize_error(error);
-        *self.error_stats.errors_by_type.entry(error_type).or_insert(0) += 1;
+        *self
+            .error_stats
+            .errors_by_type
+            .entry(error_type)
+            .or_insert(0) += 1;
 
         // Track error by table if available
         if let Some(table) = table_map {
             let table_key = self.get_table_key(table);
-            *self.error_stats.errors_by_table.entry(table_key.clone()).or_insert(0) += 1;
-            
+            *self
+                .error_stats
+                .errors_by_table
+                .entry(table_key.clone())
+                .or_insert(0) += 1;
+
             if self.config.enable_table_metrics {
                 if let Some(metrics) = self.table_metrics.get_mut(&table_key) {
                     metrics.error_count += 1;
@@ -386,13 +406,13 @@ impl RowParsingMonitor {
     pub fn record_error_recovery(&mut self, recovery_time: Duration, rows_skipped: u64) {
         self.error_stats.error_recovery_stats.successful_recoveries += 1;
         self.error_stats.error_recovery_stats.rows_skipped += rows_skipped;
-        
+
         // Update average recovery time
         let current_avg = self.error_stats.error_recovery_stats.avg_recovery_time_ns;
         let new_time = recovery_time.as_nanos() as u64;
         let total_recoveries = self.error_stats.error_recovery_stats.successful_recoveries;
-        
-        self.error_stats.error_recovery_stats.avg_recovery_time_ns = 
+
+        self.error_stats.error_recovery_stats.avg_recovery_time_ns =
             (current_avg * (total_recoveries - 1) + new_time) / total_recoveries;
     }
 
@@ -457,27 +477,27 @@ impl RowParsingMonitor {
         } else {
             use std::collections::hash_map::DefaultHasher;
             use std::hash::{Hash, Hasher};
-            
+
             let mut hasher = DefaultHasher::new();
             self.basic_stats.total_rows_parsed.hash(&mut hasher);
             let hash = hasher.finish();
-            
+
             (hash as f64 / u64::MAX as f64) < self.config.sample_rate
         }
     }
 
     fn analyze_row_complexity(&mut self, row_data: &RowData, bytes_processed: u64) {
         let column_count = row_data.cells.len();
-        
+
         // Update size statistics
         self.update_size_statistics(bytes_processed);
-        
+
         // Update column statistics
         self.update_column_statistics(column_count, &row_data.cells);
-        
+
         // Update null value statistics
         self.update_null_statistics(&row_data.cells);
-        
+
         // Update LOB statistics
         self.update_lob_statistics(&row_data.cells);
     }
@@ -485,95 +505,137 @@ impl RowParsingMonitor {
     fn analyze_update_complexity(&mut self, update_data: &UpdateRowData) {
         if let Some(diff) = update_data.get_difference_readonly() {
             let change_percentage = diff.change_percentage();
-            
+
             // Update average change percentage
-            let total_updates = self.complexity_stats.update_complexity.sparse_updates + 
-                              self.complexity_stats.update_complexity.full_updates + 1;
-            let current_avg = self.complexity_stats.update_complexity.avg_change_percentage;
-            self.complexity_stats.update_complexity.avg_change_percentage = 
-                (current_avg * (total_updates - 1) as f64 + change_percentage) / total_updates as f64;
-            
+            let total_updates = self.complexity_stats.update_complexity.sparse_updates
+                + self.complexity_stats.update_complexity.full_updates
+                + 1;
+            let current_avg = self
+                .complexity_stats
+                .update_complexity
+                .avg_change_percentage;
+            self.complexity_stats
+                .update_complexity
+                .avg_change_percentage = (current_avg * (total_updates - 1) as f64
+                + change_percentage)
+                / total_updates as f64;
+
             // Categorize update type
             if change_percentage < 25.0 {
                 self.complexity_stats.update_complexity.sparse_updates += 1;
             } else if change_percentage > 75.0 {
                 self.complexity_stats.update_complexity.full_updates += 1;
             }
-            
+
             // Update change percentage distribution
             let range = self.get_percentage_range(change_percentage);
-            *self.complexity_stats.update_complexity.change_percentage_distribution
-                .entry(range).or_insert(0) += 1;
-            
+            *self
+                .complexity_stats
+                .update_complexity
+                .change_percentage_distribution
+                .entry(range)
+                .or_insert(0) += 1;
+
             // Update field-level change statistics
             for change in &diff.changed_fields {
-                *self.complexity_stats.update_complexity.field_change_stats
-                    .entry(change.column_index).or_insert(0) += 1;
+                *self
+                    .complexity_stats
+                    .update_complexity
+                    .field_change_stats
+                    .entry(change.column_index)
+                    .or_insert(0) += 1;
             }
         }
     }
 
     fn update_size_statistics(&mut self, bytes_processed: u64) {
         // Update min/max
-        if self.complexity_stats.min_row_size_bytes == 0 || bytes_processed < self.complexity_stats.min_row_size_bytes {
+        if self.complexity_stats.min_row_size_bytes == 0
+            || bytes_processed < self.complexity_stats.min_row_size_bytes
+        {
             self.complexity_stats.min_row_size_bytes = bytes_processed;
         }
         if bytes_processed > self.complexity_stats.max_row_size_bytes {
             self.complexity_stats.max_row_size_bytes = bytes_processed;
         }
-        
+
         // Update average
         let total_rows = self.basic_stats.total_rows_parsed;
         let current_avg = self.complexity_stats.avg_row_size_bytes;
-        self.complexity_stats.avg_row_size_bytes = 
+        self.complexity_stats.avg_row_size_bytes =
             (current_avg * (total_rows - 1) as f64 + bytes_processed as f64) / total_rows as f64;
-        
+
         // Update size distribution
         let size_range = self.get_size_range(bytes_processed);
-        *self.complexity_stats.row_size_distribution.entry(size_range).or_insert(0) += 1;
+        *self
+            .complexity_stats
+            .row_size_distribution
+            .entry(size_range)
+            .or_insert(0) += 1;
     }
 
-    fn update_column_statistics(&mut self, column_count: usize, cells: &[Option<common::binlog::column::column_value::SrcColumnValue>]) {
+    fn update_column_statistics(
+        &mut self,
+        column_count: usize,
+        cells: &[Option<common::binlog::column::column_value::SrcColumnValue>],
+    ) {
         // Update max columns
         if column_count > self.complexity_stats.max_columns_per_row {
             self.complexity_stats.max_columns_per_row = column_count;
         }
-        
+
         // Update average columns per row
         let total_rows = self.basic_stats.total_rows_parsed;
         let current_avg = self.complexity_stats.avg_columns_per_row;
-        self.complexity_stats.avg_columns_per_row = 
+        self.complexity_stats.avg_columns_per_row =
             (current_avg * (total_rows - 1) as f64 + column_count as f64) / total_rows as f64;
-        
+
         // Update column type distribution
         for cell in cells {
             if let Some(value) = cell {
                 let type_name = self.get_column_type_name(value);
-                *self.complexity_stats.column_type_distribution.entry(type_name).or_insert(0) += 1;
+                *self
+                    .complexity_stats
+                    .column_type_distribution
+                    .entry(type_name)
+                    .or_insert(0) += 1;
             }
         }
     }
 
-    fn update_null_statistics(&mut self, cells: &[Option<common::binlog::column::column_value::SrcColumnValue>]) {
+    fn update_null_statistics(
+        &mut self,
+        cells: &[Option<common::binlog::column::column_value::SrcColumnValue>],
+    ) {
         for (index, cell) in cells.iter().enumerate() {
             if cell.is_none() {
                 self.complexity_stats.null_value_stats.total_null_values += 1;
-                *self.complexity_stats.null_value_stats.null_values_by_column
-                    .entry(index).or_insert(0) += 1;
+                *self
+                    .complexity_stats
+                    .null_value_stats
+                    .null_values_by_column
+                    .entry(index)
+                    .or_insert(0) += 1;
             }
         }
-        
+
         // Update null percentage
-        let total_cells = self.basic_stats.total_rows_parsed * self.complexity_stats.avg_columns_per_row as u64;
+        let total_cells =
+            self.basic_stats.total_rows_parsed * self.complexity_stats.avg_columns_per_row as u64;
         if total_cells > 0 {
-            self.complexity_stats.null_value_stats.null_percentage = 
-                (self.complexity_stats.null_value_stats.total_null_values as f64 / total_cells as f64) * 100.0;
+            self.complexity_stats.null_value_stats.null_percentage =
+                (self.complexity_stats.null_value_stats.total_null_values as f64
+                    / total_cells as f64)
+                    * 100.0;
         }
     }
 
-    fn update_lob_statistics(&mut self, cells: &[Option<common::binlog::column::column_value::SrcColumnValue>]) {
+    fn update_lob_statistics(
+        &mut self,
+        cells: &[Option<common::binlog::column::column_value::SrcColumnValue>],
+    ) {
         use common::binlog::column::column_value::SrcColumnValue;
-        
+
         for cell in cells {
             if let Some(value) = cell {
                 match value {
@@ -581,19 +643,25 @@ impl RowParsingMonitor {
                         self.complexity_stats.lob_stats.lob_columns_processed += 1;
                         let size = data.len() as u64;
                         self.complexity_stats.lob_stats.total_lob_size_bytes += size;
-                        
+
                         if size > self.complexity_stats.lob_stats.max_lob_size_bytes {
                             self.complexity_stats.lob_stats.max_lob_size_bytes = size;
                         }
-                        
+
                         // Update average LOB size
                         let lob_count = self.complexity_stats.lob_stats.lob_columns_processed;
-                        self.complexity_stats.lob_stats.avg_lob_size_bytes = 
-                            self.complexity_stats.lob_stats.total_lob_size_bytes as f64 / lob_count as f64;
-                        
+                        self.complexity_stats.lob_stats.avg_lob_size_bytes =
+                            self.complexity_stats.lob_stats.total_lob_size_bytes as f64
+                                / lob_count as f64;
+
                         // Update LOB size distribution
                         let size_range = self.get_lob_size_range(size);
-                        *self.complexity_stats.lob_stats.lob_size_distribution.entry(size_range).or_insert(0) += 1;
+                        *self
+                            .complexity_stats
+                            .lob_stats
+                            .lob_size_distribution
+                            .entry(size_range)
+                            .or_insert(0) += 1;
                     }
                     _ => {}
                 }
@@ -601,26 +669,34 @@ impl RowParsingMonitor {
         }
     }
 
-    fn update_table_metrics(&mut self, table_map: &TableMapEvent, bytes_processed: u64, parse_time: Duration) {
+    fn update_table_metrics(
+        &mut self,
+        table_map: &TableMapEvent,
+        bytes_processed: u64,
+        parse_time: Duration,
+    ) {
         let table_key = self.get_table_key(table_map);
-        
+
         // Limit the number of tracked tables
-        if self.table_metrics.len() >= self.config.max_tracked_tables && !self.table_metrics.contains_key(&table_key) {
+        if self.table_metrics.len() >= self.config.max_tracked_tables
+            && !self.table_metrics.contains_key(&table_key)
+        {
             return;
         }
-        
-        let metrics = self.table_metrics.entry(table_key).or_insert_with(|| {
-            TableMetrics {
+
+        let metrics = self
+            .table_metrics
+            .entry(table_key)
+            .or_insert_with(|| TableMetrics {
                 table_name: table_map.get_table_name(),
                 database_name: table_map.get_database_name(),
                 ..Default::default()
-            }
-        });
-        
+            });
+
         metrics.rows_processed += 1;
         metrics.bytes_processed += bytes_processed;
         metrics.processing_time_ns += parse_time.as_nanos() as u64;
-        
+
         // Update average row size for this table
         metrics.avg_row_size = metrics.bytes_processed as f64 / metrics.rows_processed as f64;
         metrics.last_processed = Some(Instant::now());
@@ -628,15 +704,15 @@ impl RowParsingMonitor {
 
     fn update_realtime_metrics(&mut self, parse_time: Duration, bytes_processed: u64) {
         let now = Instant::now();
-        
+
         // Update moving average parse time
         let window_size = self.config.moving_average_window as f64;
         let current_avg = self.realtime_metrics.moving_avg_parse_time_ns;
         let new_time = parse_time.as_nanos() as f64;
-        
-        self.realtime_metrics.moving_avg_parse_time_ns = 
+
+        self.realtime_metrics.moving_avg_parse_time_ns =
             (current_avg * (window_size - 1.0) + new_time) / window_size;
-        
+
         // Calculate current rates if we have a previous update
         if let Some(last_update) = self.realtime_metrics.last_update {
             let time_diff = now.duration_since(last_update).as_secs_f64();
@@ -645,12 +721,16 @@ impl RowParsingMonitor {
                 self.realtime_metrics.current_bytes_per_second = bytes_processed as f64 / time_diff;
             }
         }
-        
+
         self.realtime_metrics.last_update = Some(now);
     }
 
     fn get_table_key(&self, table_map: &TableMapEvent) -> String {
-        format!("{}.{}", table_map.get_database_name(), table_map.get_table_name())
+        format!(
+            "{}.{}",
+            table_map.get_database_name(),
+            table_map.get_table_name()
+        )
     }
 
     fn categorize_error(&self, error: &ReError) -> String {
@@ -704,9 +784,12 @@ impl RowParsingMonitor {
         }
     }
 
-    fn get_column_type_name(&self, value: &common::binlog::column::column_value::SrcColumnValue) -> String {
+    fn get_column_type_name(
+        &self,
+        value: &common::binlog::column::column_value::SrcColumnValue,
+    ) -> String {
         use common::binlog::column::column_value::SrcColumnValue;
-        
+
         match value {
             SrcColumnValue::TinyInt(_) => "TinyInt".to_string(),
             SrcColumnValue::SmallInt(_) => "SmallInt".to_string(),
@@ -731,7 +814,7 @@ impl RowParsingMonitor {
 
     fn compute_derived_metrics(&self) -> ComputedMetrics {
         let total_time = self.get_monitoring_duration();
-        
+
         ComputedMetrics {
             overall_throughput_rows_per_second: if total_time.as_secs() > 0 {
                 self.basic_stats.total_rows_parsed as f64 / total_time.as_secs_f64()
@@ -744,7 +827,8 @@ impl RowParsingMonitor {
                 0.0
             },
             average_parse_time_ns: if self.basic_stats.total_rows_parsed > 0 {
-                self.basic_stats.total_parse_time_ns as f64 / self.basic_stats.total_rows_parsed as f64
+                self.basic_stats.total_parse_time_ns as f64
+                    / self.basic_stats.total_rows_parsed as f64
             } else {
                 0.0
             },
@@ -762,10 +846,12 @@ impl RowParsingMonitor {
                 0.0
             },
             recovery_success_rate: {
-                let total_recovery_attempts = self.error_stats.error_recovery_stats.successful_recoveries + 
-                                            self.error_stats.error_recovery_stats.failed_recoveries;
+                let total_recovery_attempts =
+                    self.error_stats.error_recovery_stats.successful_recoveries
+                        + self.error_stats.error_recovery_stats.failed_recoveries;
                 if total_recovery_attempts > 0 {
-                    self.error_stats.error_recovery_stats.successful_recoveries as f64 / total_recovery_attempts as f64
+                    self.error_stats.error_recovery_stats.successful_recoveries as f64
+                        / total_recovery_attempts as f64
                 } else {
                     0.0
                 }
@@ -857,8 +943,14 @@ impl StatisticsReport {
             self.error_stats.total_errors,
             self.error_stats.recoverable_errors,
             self.error_stats.fatal_errors,
-            self.top_tables.first().map(|t| t.table_name.as_str()).unwrap_or("N/A"),
-            self.top_tables.first().map(|t| t.rows_processed).unwrap_or(0)
+            self.top_tables
+                .first()
+                .map(|t| t.table_name.as_str())
+                .unwrap_or("N/A"),
+            self.top_tables
+                .first()
+                .map(|t| t.rows_processed)
+                .unwrap_or(0)
         )
     }
 }
@@ -866,9 +958,9 @@ impl StatisticsReport {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::time::Duration;
-    use common::binlog::column::column_value::SrcColumnValue;
     use crate::events::protocol::table_map_event::TableMapEvent;
+    use common::binlog::column::column_value::SrcColumnValue;
+    use std::time::Duration;
 
     #[test]
     fn test_row_parsing_monitor_creation() {
@@ -887,9 +979,9 @@ mod tests {
             Some(SrcColumnValue::String("test".to_string())),
             None,
         ]);
-        
+
         monitor.record_row_parsed(&table_map, &row_data, Duration::from_millis(1), 100);
-        
+
         assert_eq!(monitor.basic_stats.total_rows_parsed, 1);
         assert_eq!(monitor.basic_stats.total_bytes_processed, 100);
         assert!(monitor.basic_stats.total_parse_time_ns > 0);
@@ -900,10 +992,10 @@ mod tests {
         let mut monitor = RowParsingMonitor::new();
         let table_map = TableMapEvent::default();
         let rows = vec![RowData::new()];
-        
+
         monitor.record_insert_operation(&table_map, &rows);
         assert_eq!(monitor.basic_stats.insert_operations, 1);
-        
+
         monitor.record_delete_operation(&table_map, &rows);
         assert_eq!(monitor.basic_stats.delete_operations, 1);
     }
@@ -912,7 +1004,7 @@ mod tests {
     fn test_error_recording() {
         let mut monitor = RowParsingMonitor::new();
         let error = ReError::String("Test error".to_string());
-        
+
         monitor.record_error(&error, None, true);
         assert_eq!(monitor.error_stats.total_errors, 1);
         assert_eq!(monitor.error_stats.recoverable_errors, 1);
@@ -922,14 +1014,14 @@ mod tests {
     #[test]
     fn test_cache_statistics() {
         let mut monitor = RowParsingMonitor::new();
-        
+
         monitor.record_cache_hit();
         monitor.record_cache_hit();
         monitor.record_cache_miss();
-        
+
         assert_eq!(monitor.basic_stats.cache_hits, 2);
         assert_eq!(monitor.basic_stats.cache_misses, 1);
-        
+
         let report = monitor.get_statistics_report();
         assert_eq!(report.computed_metrics.cache_hit_ratio, 2.0 / 3.0);
     }
@@ -943,11 +1035,14 @@ mod tests {
             Some(SrcColumnValue::Blob(vec![1, 2, 3, 4, 5])),
             None,
         ]);
-        
+
         monitor.record_row_parsed(&table_map, &row_data, Duration::from_millis(1), 100);
-        
+
         assert_eq!(monitor.complexity_stats.max_columns_per_row, 3);
-        assert_eq!(monitor.complexity_stats.null_value_stats.total_null_values, 1);
+        assert_eq!(
+            monitor.complexity_stats.null_value_stats.total_null_values,
+            1
+        );
         assert_eq!(monitor.complexity_stats.lob_stats.lob_columns_processed, 1);
     }
 
@@ -956,13 +1051,13 @@ mod tests {
         let mut monitor = RowParsingMonitor::new();
         let table_map = TableMapEvent::default();
         let row_data = RowData::new();
-        
+
         monitor.record_row_parsed(&table_map, &row_data, Duration::from_millis(1), 50);
-        
+
         let report = monitor.get_statistics_report();
         assert_eq!(report.basic_stats.total_rows_parsed, 1);
         assert!(report.computed_metrics.average_parse_time_ns > 0.0);
-        
+
         let summary = report.generate_summary();
         assert!(summary.contains("Total Rows Parsed: 1"));
     }
@@ -974,7 +1069,7 @@ mod tests {
             sample_rate: 0.5,
             ..Default::default()
         };
-        
+
         let monitor = RowParsingMonitor::with_config(config);
         assert!(!monitor.config.enable_complexity_analysis);
         assert_eq!(monitor.config.sample_rate, 0.5);
@@ -985,10 +1080,10 @@ mod tests {
         let mut monitor = RowParsingMonitor::new();
         let table_map = TableMapEvent::default();
         let row_data = RowData::new();
-        
+
         monitor.record_row_parsed(&table_map, &row_data, Duration::from_millis(1), 50);
         assert_eq!(monitor.basic_stats.total_rows_parsed, 1);
-        
+
         monitor.reset_statistics();
         assert_eq!(monitor.basic_stats.total_rows_parsed, 0);
         assert!(monitor.basic_stats.start_time.is_some());

@@ -1,23 +1,31 @@
-use std::io::Cursor;
-use std::collections::HashMap;
-use common::err::decode_error::ReError;
 use crate::column::column_metadata::ColumnMetadata;
 use crate::column::column_value_unified::ColumnValue;
 use crate::column::type_decoder::TypeDecoder;
+use common::err::decode_error::ReError;
+use std::collections::HashMap;
+use std::io::Cursor;
 
 /// Trait for custom data type decoders that can be dynamically registered
 pub trait CustomTypeDecoder: Send + Sync {
     /// Decode custom type data
-    fn decode_custom_type(&self, data: &[u8], type_info: &CustomTypeInfo) -> Result<ColumnValue, ReError>;
-    
+    fn decode_custom_type(
+        &self,
+        data: &[u8],
+        type_info: &CustomTypeInfo,
+    ) -> Result<ColumnValue, ReError>;
+
     /// Get the list of custom type names this decoder supports
     fn supported_types(&self) -> Vec<String>;
-    
+
     /// Get decoder metadata
     fn decoder_info(&self) -> CustomDecoderInfo;
-    
+
     /// Validate custom type data before decoding
-    fn validate_custom_data(&self, _data: &[u8], _type_info: &CustomTypeInfo) -> Result<(), ReError> {
+    fn validate_custom_data(
+        &self,
+        _data: &[u8],
+        _type_info: &CustomTypeInfo,
+    ) -> Result<(), ReError> {
         // Default implementation - no validation
         Ok(())
     }
@@ -57,13 +65,17 @@ impl CustomTypeDecoderAdapter {
 }
 
 impl TypeDecoder for CustomTypeDecoderAdapter {
-    fn decode(&self, cursor: &mut Cursor<&[u8]>, _metadata: &ColumnMetadata) -> Result<ColumnValue, ReError> {
+    fn decode(
+        &self,
+        cursor: &mut Cursor<&[u8]>,
+        _metadata: &ColumnMetadata,
+    ) -> Result<ColumnValue, ReError> {
         // Read all remaining data
         let mut data = Vec::new();
-        std::io::Read::read_to_end(cursor, &mut data)
-            .map_err(|e| ReError::IoError(e))?;
-        
-        self.custom_decoder.decode_custom_type(&data, &self.type_info)
+        std::io::Read::read_to_end(cursor, &mut data).map_err(|e| ReError::IoError(e))?;
+
+        self.custom_decoder
+            .decode_custom_type(&data, &self.type_info)
     }
 
     fn column_type(&self) -> u8 {
@@ -77,7 +89,8 @@ impl TypeDecoder for CustomTypeDecoderAdapter {
     }
 
     fn validate_length(&self, data: &[u8], _metadata: &ColumnMetadata) -> Result<(), ReError> {
-        self.custom_decoder.validate_custom_data(data, &self.type_info)
+        self.custom_decoder
+            .validate_custom_data(data, &self.type_info)
     }
 }
 
@@ -85,7 +98,11 @@ impl TypeDecoder for CustomTypeDecoderAdapter {
 pub struct Point2DDecoder;
 
 impl CustomTypeDecoder for Point2DDecoder {
-    fn decode_custom_type(&self, data: &[u8], _type_info: &CustomTypeInfo) -> Result<ColumnValue, ReError> {
+    fn decode_custom_type(
+        &self,
+        data: &[u8],
+        _type_info: &CustomTypeInfo,
+    ) -> Result<ColumnValue, ReError> {
         if data.len() != 16 {
             return Err(ReError::String(format!(
                 "Point2D requires exactly 16 bytes, got {}",
@@ -95,12 +112,10 @@ impl CustomTypeDecoder for Point2DDecoder {
 
         // Decode two f64 values (x, y coordinates)
         let x = f64::from_le_bytes([
-            data[0], data[1], data[2], data[3],
-            data[4], data[5], data[6], data[7],
+            data[0], data[1], data[2], data[3], data[4], data[5], data[6], data[7],
         ]);
         let y = f64::from_le_bytes([
-            data[8], data[9], data[10], data[11],
-            data[12], data[13], data[14], data[15],
+            data[8], data[9], data[10], data[11], data[12], data[13], data[14], data[15],
         ]);
 
         let mut metadata = HashMap::new();
@@ -127,7 +142,11 @@ impl CustomTypeDecoder for Point2DDecoder {
         }
     }
 
-    fn validate_custom_data(&self, data: &[u8], _type_info: &CustomTypeInfo) -> Result<(), ReError> {
+    fn validate_custom_data(
+        &self,
+        data: &[u8],
+        _type_info: &CustomTypeInfo,
+    ) -> Result<(), ReError> {
         if data.len() != 16 {
             return Err(ReError::String(format!(
                 "Point2D requires exactly 16 bytes, got {}",
@@ -153,7 +172,10 @@ impl CustomTypeRegistry {
     }
 
     /// Register a custom type decoder
-    pub fn register_custom_decoder(&mut self, decoder: Box<dyn CustomTypeDecoder>) -> Result<(), ReError> {
+    pub fn register_custom_decoder(
+        &mut self,
+        decoder: Box<dyn CustomTypeDecoder>,
+    ) -> Result<(), ReError> {
         let supported_types = decoder.supported_types();
         let _decoder_info = decoder.decoder_info();
 
@@ -167,7 +189,8 @@ impl CustomTypeRegistry {
         }
 
         for type_name in supported_types {
-            self.decoders.insert(type_name.clone(), Box::new(DummyDecoder));
+            self.decoders
+                .insert(type_name.clone(), Box::new(DummyDecoder));
         }
 
         // Store the actual decoder under its primary name (first supported type)
@@ -187,7 +210,8 @@ impl CustomTypeRegistry {
             )));
         }
 
-        self.type_mappings.insert(type_info.type_name.clone(), type_info);
+        self.type_mappings
+            .insert(type_info.type_name.clone(), type_info);
         Ok(())
     }
 
@@ -225,8 +249,14 @@ pub struct CustomTypeStats {
 struct DummyDecoder;
 
 impl CustomTypeDecoder for DummyDecoder {
-    fn decode_custom_type(&self, _data: &[u8], _type_info: &CustomTypeInfo) -> Result<ColumnValue, ReError> {
-        Err(ReError::String("Dummy decoder should not be called".to_string()))
+    fn decode_custom_type(
+        &self,
+        _data: &[u8],
+        _type_info: &CustomTypeInfo,
+    ) -> Result<ColumnValue, ReError> {
+        Err(ReError::String(
+            "Dummy decoder should not be called".to_string(),
+        ))
     }
 
     fn supported_types(&self) -> Vec<String> {
@@ -256,22 +286,27 @@ mod tests {
     #[test]
     fn test_point2d_decoder() {
         let decoder = Point2DDecoder;
-        
+
         // Create test data: x=1.0, y=2.0
         let mut data = Vec::new();
         data.extend_from_slice(&1.0f64.to_le_bytes());
         data.extend_from_slice(&2.0f64.to_le_bytes());
-        
+
         let type_info = CustomTypeInfo {
             type_name: "Point2D".to_string(),
             type_id: 200,
             metadata: HashMap::new(),
             version: 1,
         };
-        
+
         let result = decoder.decode_custom_type(&data, &type_info).unwrap();
-        
-        if let ColumnValue::Custom { type_name, metadata, .. } = result {
+
+        if let ColumnValue::Custom {
+            type_name,
+            metadata,
+            ..
+        } = result
+        {
             assert_eq!(type_name, "Point2D");
             assert_eq!(metadata.get("x").unwrap(), "1");
             assert_eq!(metadata.get("y").unwrap(), "2");
@@ -283,19 +318,19 @@ mod tests {
     #[test]
     fn test_custom_type_registry() {
         let mut registry = CustomTypeRegistry::new();
-        
+
         let type_info = CustomTypeInfo {
             type_name: "Point2D".to_string(),
             type_id: 200,
             metadata: HashMap::new(),
             version: 1,
         };
-        
+
         registry.register_custom_type(type_info).unwrap();
-        
+
         let decoder = Box::new(Point2DDecoder);
         registry.register_custom_decoder(decoder).unwrap();
-        
+
         assert!(registry.get_type_info("Point2D").is_some());
         assert_eq!(registry.list_custom_types(), vec!["Point2D"]);
     }

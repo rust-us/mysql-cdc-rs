@@ -7,8 +7,8 @@ use std::rc::Rc;
 
 use tracing::info;
 
-use common::err::CResult;
 use common::err::decode_error::ReError;
+use common::err::CResult;
 
 use crate::storage::segment::Segment;
 use crate::storage::segment_file::SegmentFile;
@@ -31,8 +31,16 @@ pub struct SegmentManager {
 
 impl SegmentManager {
     /// 初始化一个segment管理器
-    pub fn new(storage_config: &StorageConfig, dst_db_name: &str, dst_table_name: &str) -> CResult<Self> {
-        let segment_dir = Self::get_segment_dir_path(storage_config.relay_log_dir(), dst_db_name, dst_table_name)?;
+    pub fn new(
+        storage_config: &StorageConfig,
+        dst_db_name: &str,
+        dst_table_name: &str,
+    ) -> CResult<Self> {
+        let segment_dir = Self::get_segment_dir_path(
+            storage_config.relay_log_dir(),
+            dst_db_name,
+            dst_table_name,
+        )?;
         let max_segment_size = *storage_config.max_segment_size();
         let max_segment_entries = *storage_config.max_segment_entries();
         // 加载已有的segment文件
@@ -40,11 +48,8 @@ impl SegmentManager {
         info!("load segments: {:?}", &segments);
         if segments.is_empty() {
             // 实例化第一个segment
-            let mut segment = Segment::new(&segment_dir,
-                                           1,
-                                           1,
-                                           max_segment_size,
-                                           max_segment_entries)?;
+            let mut segment =
+                Segment::new(&segment_dir, 1, 1, max_segment_size, max_segment_entries)?;
             segment.write_open()?;
             let index = segment.first_index();
             let current_segment = Rc::new(RefCell::new(segment));
@@ -57,7 +62,12 @@ impl SegmentManager {
                 max_segment_entries,
             })
         } else {
-            let current_segment = Rc::clone(segments.last_entry().ok_or(ReError::Error("get last segment err.".to_string()))?.get());
+            let current_segment = Rc::clone(
+                segments
+                    .last_entry()
+                    .ok_or(ReError::Error("get last segment err.".to_string()))?
+                    .get(),
+            );
             Ok(Self {
                 current_segment,
                 segments,
@@ -81,16 +91,22 @@ impl SegmentManager {
             if let Ok(f) = file {
                 let file_path = PathBuf::from(f.path());
                 if file_path.is_file() {
-                    if let Some(segment_file_name) = file_path.file_name().ok_or(ReError::String("".to_string()))?.to_str() {
+                    if let Some(segment_file_name) = file_path
+                        .file_name()
+                        .ok_or(ReError::String("".to_string()))?
+                        .to_str()
+                    {
                         if SegmentFile::is_segment_file(segment_file_name)? {
                             // segment文件全路径
-                            let segment_file_path = file_path.to_str().ok_or(ReError::String("".to_string()))?;
+                            let segment_file_path =
+                                file_path.to_str().ok_or(ReError::String("".to_string()))?;
                             if let Ok(mut segment) = Segment::from_file(segment_file_path) {
                                 if !segment.is_full() {
                                     segment.write_open()?;
                                 }
                                 // todo 校验segment合法性?
-                                segments.insert(segment.first_index(), Rc::new(RefCell::new(segment)));
+                                segments
+                                    .insert(segment.first_index(), Rc::new(RefCell::new(segment)));
                             }
                         }
                     }
@@ -101,10 +117,17 @@ impl SegmentManager {
     }
 
     /// 获取目标表的日志文件夹路径
-    pub fn get_segment_dir_path(relay_log_dir: &str, dst_db_name: &str, dst_table_name: &str) -> CResult<String> {
+    pub fn get_segment_dir_path(
+        relay_log_dir: &str,
+        dst_db_name: &str,
+        dst_table_name: &str,
+    ) -> CResult<String> {
         let log_dir_name = format!("{}#{}", dst_db_name, dst_table_name);
         let path = PathBuf::from(relay_log_dir).join(&log_dir_name);
-        Ok(path.to_str().ok_or(ReError::String("".to_string()))?.to_string())
+        Ok(path
+            .to_str()
+            .ok_or(ReError::String("".to_string()))?
+            .to_string())
     }
 
     /// 当前segment
@@ -114,12 +137,22 @@ impl SegmentManager {
 
     /// 最后一个segment
     pub fn last_segment(&mut self) -> CResult<Rc<RefCell<Segment>>> {
-        Ok(Rc::clone(self.segments.last_entry().ok_or(ReError::Error("get last segment err.".to_string()))?.get()))
+        Ok(Rc::clone(
+            self.segments
+                .last_entry()
+                .ok_or(ReError::Error("get last segment err.".to_string()))?
+                .get(),
+        ))
     }
 
     /// 第一个segment
     pub fn first_segment(&mut self) -> CResult<Rc<RefCell<Segment>>> {
-        Ok(Rc::clone(self.segments.first_entry().ok_or(ReError::Error("get last segment err.".to_string()))?.get()))
+        Ok(Rc::clone(
+            self.segments
+                .first_entry()
+                .ok_or(ReError::Error("get last segment err.".to_string()))?
+                .get(),
+        ))
     }
 
     /// 返回index所在的segment
@@ -145,14 +178,18 @@ impl SegmentManager {
         }
         let next_segment_id = last_segment.borrow().id() + 1;
         let next_segment_first_index = last_segment.borrow().last_index() + 1;
-        let mut next_segment = Segment::new(&self.segment_dir,
-                                            next_segment_id,
-                                            next_segment_first_index,
-                                            self.max_segment_size,
-                                            self.max_segment_entries)?;
+        let mut next_segment = Segment::new(
+            &self.segment_dir,
+            next_segment_id,
+            next_segment_first_index,
+            self.max_segment_size,
+            self.max_segment_entries,
+        )?;
         next_segment.write_open()?;
         self.current_segment = Rc::new(RefCell::new(next_segment));
-        let r = self.segments.insert(next_segment_first_index, Rc::clone(&self.current_segment));
+        let r = self
+            .segments
+            .insert(next_segment_first_index, Rc::clone(&self.current_segment));
         if let Some(old) = r {
             drop(old);
         }

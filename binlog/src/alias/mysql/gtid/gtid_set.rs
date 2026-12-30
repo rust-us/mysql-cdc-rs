@@ -1,13 +1,13 @@
-use std::collections::{BTreeMap};
-use std::fmt::{Display, Formatter};
-use std::str::FromStr;
-use serde::Serialize;
-use common::err::CResult;
-use common::err::decode_error::ReError;
 use crate::alias::mysql::gtid::gtid::Gtid;
 use crate::alias::mysql::gtid::interval::Interval;
 use crate::alias::mysql::gtid::uuid::Uuid;
 use crate::alias::mysql::gtid::uuid_set::UuidSet;
+use common::err::decode_error::ReError;
+use common::err::CResult;
+use serde::Serialize;
+use std::collections::BTreeMap;
+use std::fmt::{Display, Formatter};
+use std::str::FromStr;
 
 const UUID_LENGTH: usize = 36;
 
@@ -15,7 +15,6 @@ const UUID_LENGTH: usize = 36;
 pub struct GtidSet {
     /// Gets a list of UuidSet parts in the GtidSet.
     pub uuid_sets: BTreeMap<String, UuidSet>,
-
 }
 
 impl Display for GtidSet {
@@ -77,7 +76,7 @@ impl GtidSet {
         }
 
         // 存在多个GTID时会有回车符
-        let gtid_set= gtid_data.replace("\n", "");
+        let gtid_set = gtid_data.replace("\n", "");
         let uuid_sets = gtid_set.split(',').map(|x| x.trim()).collect::<Vec<&str>>();
 
         let mut result: BTreeMap<String, UuidSet> = BTreeMap::new();
@@ -94,22 +93,25 @@ impl GtidSet {
                 let interval = match range.len() {
                     1 => Interval::new(range[0].parse()?, range[0].parse()?),
                     2 => Interval::new(range[0].parse()?, range[1].parse()?),
-                    _ => return Err(ReError::String(format!("Invalid interval format {}", token))),
+                    _ => {
+                        return Err(ReError::String(format!(
+                            "Invalid interval format {}",
+                            token
+                        )))
+                    }
                 };
                 intervals.push(interval);
             }
             result.insert(source_id.uuid.clone(), UuidSet::new(source_id, intervals));
         }
 
-        return Ok(GtidSet {
-            uuid_sets: result,
-        });
+        return Ok(GtidSet { uuid_sets: result });
     }
 }
 
 impl GtidSet {
     /// 获取uuid set 的map
-    pub fn uuid_sets(& self) -> &BTreeMap<String, UuidSet> {
+    pub fn uuid_sets(&self) -> &BTreeMap<String, UuidSet> {
         &self.uuid_sets
     }
 
@@ -170,18 +172,33 @@ mod test {
 
     #[test]
     fn test_parse() {
-        let gtid = GtidSet::parse(String::from("726757ad-4455-11e8-ae04-0242ac110002:1-3:7-9")).unwrap();
+        let gtid =
+            GtidSet::parse(String::from("726757ad-4455-11e8-ae04-0242ac110002:1-3:7-9")).unwrap();
 
         assert!(gtid.contains_key("726757ad-4455-11e8-ae04-0242ac110002"));
         assert!(!gtid.contains_key("aaa"));
         assert!(gtid.get("aaa").is_none());
-        assert_eq!(gtid.get("726757ad-4455-11e8-ae04-0242ac110002").unwrap().get_source_id().uuid, "726757ad-4455-11e8-ae04-0242ac110002");
-        assert_eq!(gtid.get("726757ad-4455-11e8-ae04-0242ac110002").unwrap().get_intervals_len(), 2);
+        assert_eq!(
+            gtid.get("726757ad-4455-11e8-ae04-0242ac110002")
+                .unwrap()
+                .get_source_id()
+                .uuid,
+            "726757ad-4455-11e8-ae04-0242ac110002"
+        );
+        assert_eq!(
+            gtid.get("726757ad-4455-11e8-ae04-0242ac110002")
+                .unwrap()
+                .get_intervals_len(),
+            2
+        );
     }
 
     #[test]
     fn test_display() {
-        let mut gtid = GtidSet::parse(String::from("726757ad-4455-11e8-ae04-0242ac110002:1-3,726757ad-4455-11e8-ae04-0242ac110003:4")).unwrap();
+        let mut gtid = GtidSet::parse(String::from(
+            "726757ad-4455-11e8-ae04-0242ac110002:1-3,726757ad-4455-11e8-ae04-0242ac110003:4",
+        ))
+        .unwrap();
         gtid.add_gtid_str(String::from("726757ad-4455-11e8-ae04-0242ac110886:1-3:7-9"));
 
         assert!(gtid.contains_key("726757ad-4455-11e8-ae04-0242ac110002"));
@@ -283,8 +300,7 @@ mod test {
 
     #[test]
     fn multiple_intervals_not_collapsed() {
-        let gtid_set =
-            GtidSet::parse(format!("{}:1-191:193-199:1000-1033", SERVER_UUID1)).unwrap();
+        let gtid_set = GtidSet::parse(format!("{}:1-191:193-199:1000-1033", SERVER_UUID1)).unwrap();
         let uuid_set = gtid_set.uuid_sets.get(&create_uuid1().to_string()).unwrap();
 
         assert_eq!(3, uuid_set.intervals.len());
@@ -312,7 +328,7 @@ mod test {
             "{}:1-191:192-199:1000-1033:1035-1036:1038-1039",
             SERVER_UUID1
         ))
-            .unwrap();
+        .unwrap();
         let uuid_set = gtid_set.uuid_sets.get(&create_uuid1().to_string()).unwrap();
 
         assert_eq!(4, uuid_set.intervals.len());
@@ -344,7 +360,7 @@ mod test {
             "{}:1-3:11:47-49, {}:1-19:55:56-100",
             SERVER_UUID1, SERVER_UUID2
         ))
-            .unwrap();
+        .unwrap();
 
         assert_eq!(2, gtid_set.uuid_sets.len());
 

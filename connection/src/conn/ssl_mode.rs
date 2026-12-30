@@ -1,7 +1,7 @@
 use serde::Serialize;
 
-use common::err::CResult;
 use common::err::decode_error::ReError;
+use common::err::CResult;
 
 /// Represents the SSL strategy used to connect to the server.
 #[derive(Clone, Serialize, Copy, PartialEq, Debug)]
@@ -77,11 +77,23 @@ mod test {
     fn test_parse_ssl_mode() {
         assert_eq!(SslMode::Disabled, SslMode::from_name("").unwrap());
         assert_eq!(SslMode::Disabled, SslMode::from_name("disabled").unwrap());
-        assert_eq!(SslMode::IfAvailable, SslMode::from_name("IF_AVAILABLE").unwrap());
-        assert_eq!(SslMode::IfAvailable, SslMode::from_name("preferred").unwrap());
+        assert_eq!(
+            SslMode::IfAvailable,
+            SslMode::from_name("IF_AVAILABLE").unwrap()
+        );
+        assert_eq!(
+            SslMode::IfAvailable,
+            SslMode::from_name("preferred").unwrap()
+        );
         assert_eq!(SslMode::Require, SslMode::from_name("Required").unwrap());
-        assert_eq!(SslMode::RequireVerifyCa, SslMode::from_name("verify-ca").unwrap());
-        assert_eq!(SslMode::RequireVerifyFull, SslMode::from_name("VERIFY_IDENTITY").unwrap());
+        assert_eq!(
+            SslMode::RequireVerifyCa,
+            SslMode::from_name("verify-ca").unwrap()
+        );
+        assert_eq!(
+            SslMode::RequireVerifyFull,
+            SslMode::from_name("VERIFY_IDENTITY").unwrap()
+        );
         assert!(SslMode::from_name("bogus").is_err());
     }
 

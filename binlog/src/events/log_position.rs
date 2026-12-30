@@ -1,8 +1,8 @@
-use std::sync::Arc;
-use std::sync::atomic::{AtomicU64, Ordering};
-use serde::Serialize;
-use common::binlog::FIRST_EVENT_POSITION;
 use crate::alias::mysql::gtid::gtid_set::GtidSet;
+use common::binlog::FIRST_EVENT_POSITION;
+use serde::Serialize;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::Arc;
 
 pub type LogFilePositionRef = Arc<LogFilePosition>;
 
@@ -15,7 +15,7 @@ pub struct LogFilePosition {
     position: AtomicU64,
 
     /// gtid 仅在gtid_mode使用，此时file_name和pos无效
-    gtid_set: Option<GtidSet>
+    gtid_set: Option<GtidSet>,
 }
 
 impl Clone for LogFilePosition {

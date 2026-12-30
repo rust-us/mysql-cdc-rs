@@ -1,22 +1,26 @@
-use std::cell::RefCell;
-use std::rc::Rc;
-use std::sync::Arc;
-use dashmap::DashMap;
-use dashmap::mapref::one::Ref;
 use crate::alias::mysql::events::gtid_log_event::GtidLogEvent;
 use crate::alias::mysql::gtid::gtid_set::GtidSet;
-use crate::events::log_position::{LogFilePosition};
+use crate::events::log_position::LogFilePosition;
 use crate::events::log_stat::{LogStat, LogStatRef};
 use crate::events::protocol::format_description_log_event::FormatDescriptionEvent;
 use crate::events::protocol::table_map_event::TableMapEvent;
+use dashmap::mapref::one::Ref;
+use dashmap::DashMap;
+use std::cell::RefCell;
+use std::rc::Rc;
+use std::sync::Arc;
 
 pub trait ILogContext {
     fn new(log_position: LogFilePosition) -> LogContext;
 
     fn new_with_gtid(log_position: LogFilePosition, gtid_set: GtidSet) -> LogContext;
 
-    fn new_with_format_description(log_position: LogFilePosition, log_stat: LogStat,
-                                   format_description: FormatDescriptionEvent, gtid_set: Option<GtidSet>) -> LogContext;
+    fn new_with_format_description(
+        log_position: LogFilePosition,
+        log_stat: LogStat,
+        format_description: FormatDescriptionEvent,
+        gtid_set: Option<GtidSet>,
+    ) -> LogContext;
 
     fn get_format_description(&self) -> Arc<FormatDescriptionEvent>;
     fn set_format_description(&mut self, fd: FormatDescriptionEvent);
@@ -102,15 +106,29 @@ impl Default for LogContext {
 
 impl ILogContext for LogContext {
     fn new(log_position: LogFilePosition) -> LogContext {
-        LogContext::new_with_format_description(log_position, LogStat::default(), FormatDescriptionEvent::default(), None)
+        LogContext::new_with_format_description(
+            log_position,
+            LogStat::default(),
+            FormatDescriptionEvent::default(),
+            None,
+        )
     }
 
     fn new_with_gtid(log_position: LogFilePosition, gtid_set: GtidSet) -> LogContext {
-        LogContext::new_with_format_description(log_position, LogStat::default(), FormatDescriptionEvent::default(), Some(gtid_set))
+        LogContext::new_with_format_description(
+            log_position,
+            LogStat::default(),
+            FormatDescriptionEvent::default(),
+            Some(gtid_set),
+        )
     }
 
-    fn new_with_format_description(log_position: LogFilePosition, log_stat: LogStat,
-                                   format_description: FormatDescriptionEvent, gtid_set: Option<GtidSet>) -> LogContext {
+    fn new_with_format_description(
+        log_position: LogFilePosition,
+        log_stat: LogStat,
+        format_description: FormatDescriptionEvent,
+        gtid_set: Option<GtidSet>,
+    ) -> LogContext {
         // let mut position = GlobalPosition::default();
         // position.force_set_position(log_position.get_position());
 
@@ -132,7 +150,6 @@ impl ILogContext for LogContext {
     fn set_format_description(&mut self, fd: FormatDescriptionEvent) {
         self.format_description = Arc::new(fd);
     }
-
 
     /////////////////////////////////////////////
     //                log_position             //
@@ -158,7 +175,6 @@ impl ILogContext for LogContext {
         }
     }
 
-
     /////////////////////////////////////////////
     //                  log_stat               //
     /////////////////////////////////////////////
@@ -174,7 +190,7 @@ impl ILogContext for LogContext {
         self.log_stat.load_receives_bytes()
     }
 
-    fn is_compatiable_percona(&self) -> bool{
+    fn is_compatiable_percona(&self) -> bool {
         self.compatiable_percona
     }
 
@@ -192,7 +208,7 @@ impl ILogContext for LogContext {
 
     fn get_table(&self, table_id: &u64) -> Option<Ref<'_, u64, TableMapEvent>> {
         if self.map_of_table.contains_key(table_id) {
-            let ref_: Ref<u64, TableMapEvent>  = self.map_of_table.get(table_id).unwrap();
+            let ref_: Ref<u64, TableMapEvent> = self.map_of_table.get(table_id).unwrap();
 
             return Some(ref_);
         }
@@ -259,15 +275,15 @@ impl ILogContext for LogContext {
 
 #[cfg(test)]
 mod test {
-    use dashmap::mapref::one::Ref;
     use crate::alias::mysql::gtid::gtid_set::GtidSet;
     use crate::events::log_context::{ILogContext, LogContext};
     use crate::events::log_position::LogFilePosition;
     use crate::events::protocol::table_map_event::TableMapEvent;
+    use dashmap::mapref::one::Ref;
 
     #[test]
     fn test() {
-        let mut _context:LogContext = LogContext::new(LogFilePosition::new("BytesBinlogReader"));
+        let mut _context: LogContext = LogContext::new(LogFilePosition::new("BytesBinlogReader"));
         _context.update_position_offset(66);
 
         assert_eq!("Current server_version:5.0, Current binlog_version:4, Current Binlog File: BytesBinlogReader, Current position: 66",
@@ -276,14 +292,19 @@ mod test {
 
     #[test]
     fn test_update_position_offset_is_monotonic() {
-        let mut context: LogContext = LogContext::new(LogFilePosition::new_with_position("binlog.000001", 1000));
+        let mut context: LogContext =
+            LogContext::new(LogFilePosition::new_with_position("binlog.000001", 1000));
 
         context.update_position_offset(1200);
         assert_eq!(1200, context.get_position_offset());
 
         // 心跳等事件可能携带不及时的 log_pos，不允许位点回退
         context.update_position_offset(900);
-        assert_eq!(1200, context.get_position_offset(), "position must not go backwards");
+        assert_eq!(
+            1200,
+            context.get_position_offset(),
+            "position must not go backwards"
+        );
 
         // 切换 binlog 文件由 force_set_log_position 负责，不受单调限制
         context.force_set_log_position(LogFilePosition::new_with_position("binlog.000002", 4));
@@ -292,9 +313,10 @@ mod test {
 
     #[test]
     fn test_update_gtid_set() {
-        let mut context:LogContext = LogContext::new_with_gtid(
+        let mut context: LogContext = LogContext::new_with_gtid(
             LogFilePosition::new("BytesBinlogReader"),
-            GtidSet::parse(String::from("726757ad-4455-11e8-ae04-0242ac110002:1-3:4")).unwrap());
+            GtidSet::parse(String::from("726757ad-4455-11e8-ae04-0242ac110002:1-3:4")).unwrap(),
+        );
         context.update_position_offset(66);
 
         assert!(context.gtid_set.is_some());
@@ -308,9 +330,10 @@ mod test {
 
     #[test]
     fn test_xxx_map_of_table() {
-        let mut context:LogContext = LogContext::new_with_gtid(
+        let mut context: LogContext = LogContext::new_with_gtid(
             LogFilePosition::new("BytesBinlogReader"),
-            GtidSet::parse(String::from("726757ad-4455-11e8-ae04-0242ac110002:1-3:4")).unwrap());
+            GtidSet::parse(String::from("726757ad-4455-11e8-ae04-0242ac110002:1-3:4")).unwrap(),
+        );
         context.update_position_offset(66);
 
         let mut e = TableMapEvent::default();

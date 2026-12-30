@@ -21,7 +21,6 @@ pub trait Queue<T> {
 
     /// 队列的大小
     fn len(&self) -> usize;
-
 }
 
 #[derive(Debug, Clone)]
@@ -30,12 +29,15 @@ pub struct QueueImpl<T: Clone + Debug> {
     inner: Arc<Mutex<VecDeque<T>>>,
 }
 
-unsafe impl <T: Clone + Debug> Send for QueueImpl<T>{}
-unsafe impl <T: Clone + Debug> Sync for QueueImpl<T>{}
+unsafe impl<T: Clone + Debug> Send for QueueImpl<T> {}
+unsafe impl<T: Clone + Debug> Sync for QueueImpl<T> {}
 
 impl<T: Clone + Debug> Queue<T> for QueueImpl<T> {
     #[inline]
-    fn new() -> Self where Self: Sized {
+    fn new() -> Self
+    where
+        Self: Sized,
+    {
         QueueImpl {
             inner: Arc::new(Mutex::new(VecDeque::new())),
         }

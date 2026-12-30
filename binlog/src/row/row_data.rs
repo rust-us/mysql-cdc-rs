@@ -1,6 +1,6 @@
+use common::binlog::column::column_value::SrcColumnValue;
 use serde::Serialize;
 use std::collections::HashMap;
-use common::binlog::column::column_value::SrcColumnValue;
 
 /// Represents an inserted or deleted row in row based replication.
 #[derive(Debug, Serialize, PartialEq, Clone)]
@@ -18,9 +18,7 @@ impl Default for RowData {
 
 impl RowData {
     pub fn new() -> Self {
-        Self {
-            cells: Vec::new()
-        }
+        Self { cells: Vec::new() }
     }
 
     pub fn new_with_cells(cells: Vec<Option<SrcColumnValue>>) -> Self {
@@ -54,7 +52,11 @@ pub struct FieldChange {
 }
 
 impl FieldChange {
-    pub fn new(column_index: usize, before_value: Option<SrcColumnValue>, after_value: Option<SrcColumnValue>) -> Self {
+    pub fn new(
+        column_index: usize,
+        before_value: Option<SrcColumnValue>,
+        after_value: Option<SrcColumnValue>,
+    ) -> Self {
         Self {
             column_index,
             before_value,
@@ -133,9 +135,17 @@ impl UpdateDifference {
     }
 
     /// Get only the changed column values as a sparse representation
-    pub fn get_changed_values_only(&self) -> HashMap<usize, (Option<SrcColumnValue>, Option<SrcColumnValue>)> {
-        self.change_map.iter()
-            .map(|(idx, change)| (*idx, (change.before_value.clone(), change.after_value.clone())))
+    pub fn get_changed_values_only(
+        &self,
+    ) -> HashMap<usize, (Option<SrcColumnValue>, Option<SrcColumnValue>)> {
+        self.change_map
+            .iter()
+            .map(|(idx, change)| {
+                (
+                    *idx,
+                    (change.before_value.clone(), change.after_value.clone()),
+                )
+            })
             .collect()
     }
 }
@@ -185,14 +195,16 @@ impl UpdateRowData {
         changed_columns: &[usize],
     ) -> Self {
         let mut update_data = Self::new_with_difference_detection(before_update, after_update);
-        
+
         // Filter difference to only include specified columns
         if let Some(ref mut diff) = update_data.difference {
-            diff.changed_fields.retain(|change| changed_columns.contains(&change.column_index));
-            diff.change_map.retain(|idx, _| changed_columns.contains(idx));
+            diff.changed_fields
+                .retain(|change| changed_columns.contains(&change.column_index));
+            diff.change_map
+                .retain(|idx, _| changed_columns.contains(idx));
             diff.changed_count = diff.changed_fields.len();
         }
-        
+
         update_data
     }
 
@@ -200,7 +212,7 @@ impl UpdateRowData {
     pub fn compute_difference(&mut self) {
         let before_cells = &self.before_update.cells;
         let after_cells = &self.after_update.cells;
-        
+
         let max_len = before_cells.len().max(after_cells.len());
         let mut difference = UpdateDifference::new(max_len);
 
@@ -273,11 +285,14 @@ impl UpdateRowData {
 
     /// Get memory usage statistics for this update
     pub fn get_memory_stats(&self) -> UpdateMemoryStats {
-        let before_size = self.before_update.cells.len() * std::mem::size_of::<Option<SrcColumnValue>>();
-        let after_size = self.after_update.cells.len() * std::mem::size_of::<Option<SrcColumnValue>>();
+        let before_size =
+            self.before_update.cells.len() * std::mem::size_of::<Option<SrcColumnValue>>();
+        let after_size =
+            self.after_update.cells.len() * std::mem::size_of::<Option<SrcColumnValue>>();
         let diff_size = if let Some(ref diff) = self.difference {
-            diff.changed_fields.len() * std::mem::size_of::<FieldChange>() +
-            diff.change_map.len() * (std::mem::size_of::<usize>() + std::mem::size_of::<FieldChange>())
+            diff.changed_fields.len() * std::mem::size_of::<FieldChange>()
+                + diff.change_map.len()
+                    * (std::mem::size_of::<usize>() + std::mem::size_of::<FieldChange>())
         } else {
             0
         };
@@ -361,9 +376,7 @@ mod tests {
             cells.push(Some(BigInt((i * 1000) as u64)));
         }
 
-        let row = RowData {
-            cells,
-        };
+        let row = RowData { cells };
 
         let get_cells = row.get_cells();
         assert_eq!(&get_cells.len(), &len);
@@ -412,7 +425,7 @@ mod tests {
 
         let change1 = FieldChange::new(0, Some(Int(10)), Some(Int(20)));
         let change2 = FieldChange::new(2, None, Some(Int(30)));
-        
+
         diff.add_change(change1);
         diff.add_change(change2);
 
@@ -434,7 +447,7 @@ mod tests {
             Some(SrcString("hello".to_string())),
             Some(Int(3)),
         ]);
-        
+
         let after = RowData::new_with_cells(vec![
             Some(Int(1)),
             Some(SrcString("world".to_string())),
@@ -454,7 +467,7 @@ mod tests {
             Some(Int(3)),
             None,
         ]);
-        
+
         let after = RowData::new_with_cells(vec![
             Some(Int(1)),
             Some(SrcString("world".to_string())),
@@ -473,9 +486,9 @@ mod tests {
         assert!(diff.is_partial_update());
 
         assert!(!diff.is_column_changed(0)); // column 0 unchanged
-        assert!(diff.is_column_changed(1));  // column 1 changed
-        assert!(diff.is_column_changed(2));  // column 2 changed
-        assert!(diff.is_column_changed(3));  // column 3 changed (null to value)
+        assert!(diff.is_column_changed(1)); // column 1 changed
+        assert!(diff.is_column_changed(2)); // column 2 changed
+        assert!(diff.is_column_changed(3)); // column 3 changed (null to value)
 
         let change3 = diff.get_column_change(3).unwrap();
         assert!(change3.is_null_to_value());
@@ -489,7 +502,7 @@ mod tests {
             Some(Int(3)),
             Some(Int(4)),
         ]);
-        
+
         let after = RowData::new_with_cells(vec![
             Some(Int(1)),
             Some(SrcString("world".to_string())),
@@ -499,7 +512,7 @@ mod tests {
 
         let changed_columns = vec![1, 2]; // Only columns 1 and 2 should be considered
         let update = UpdateRowData::new_partial_update(before, after, &changed_columns);
-        
+
         let diff = update.get_difference_readonly().unwrap();
         assert_eq!(diff.changed_count, 2);
         assert!(diff.is_column_changed(1));
@@ -517,7 +530,7 @@ mod tests {
             Some(Int(4)),
             Some(Int(5)),
         ]);
-        
+
         let after = RowData::new_with_cells(vec![
             Some(Int(1)),
             Some(SrcString("world".to_string())),
@@ -533,7 +546,7 @@ mod tests {
         assert_eq!(incremental.changed_count(), 2); // columns 1 and 4 changed
         assert_eq!(incremental.change_percentage, 40.0);
         assert!(incremental.is_sparse_update(50.0));
-        
+
         let memory_savings = incremental.memory_savings_percentage();
         assert!(memory_savings > 0.0);
         assert_eq!(memory_savings, 60.0); // (10 - 4) / 10 * 100 = 60%
@@ -543,15 +556,18 @@ mod tests {
     fn test_memory_stats() {
         let before = RowData::new_with_cells(vec![Some(Int(1)), Some(Int(2))]);
         let after = RowData::new_with_cells(vec![Some(Int(1)), Some(Int(3))]);
-        
+
         let update = UpdateRowData::new_with_difference_detection(before, after);
         let stats = update.get_memory_stats();
-        
+
         assert!(stats.before_row_size > 0);
         assert!(stats.after_row_size > 0);
         assert!(stats.difference_size > 0);
-        assert_eq!(stats.total_size, stats.before_row_size + stats.after_row_size + stats.difference_size);
-        
+        assert_eq!(
+            stats.total_size,
+            stats.before_row_size + stats.after_row_size + stats.difference_size
+        );
+
         let overhead = stats.difference_overhead_percentage();
         assert!(overhead > 0.0);
     }
@@ -563,12 +579,12 @@ mod tests {
             Some(SrcString("hello".to_string())),
             Some(Int(3)),
         ]);
-        
+
         let after = before.clone();
 
         let mut update = UpdateRowData::new_with_difference_detection(before, after);
         assert!(!update.has_changes());
-        
+
         let diff = update.get_difference();
         assert_eq!(diff.changed_count, 0);
         assert_eq!(diff.change_percentage(), 0.0);
@@ -579,20 +595,19 @@ mod tests {
     fn test_difference_detection_toggle() {
         let before = RowData::new_with_cells(vec![Some(Int(1))]);
         let after = RowData::new_with_cells(vec![Some(Int(2))]);
-        
+
         let mut update = UpdateRowData::new(before, after);
         assert!(!update.enable_difference_detection);
         assert!(update.difference.is_none());
-        
+
         // Enable difference detection
         update.set_difference_detection(true);
         assert!(update.enable_difference_detection);
         assert!(update.difference.is_some());
-        
+
         // Disable difference detection
         update.set_difference_detection(false);
         assert!(!update.enable_difference_detection);
         assert!(update.difference.is_none());
     }
 }
-

@@ -1,8 +1,7 @@
-
 #[cfg(test)]
 mod test {
-    use tracing::debug;
     use common::log::tracing_factory::TracingFactory;
+    use tracing::debug;
 
     #[test]
     fn test() {

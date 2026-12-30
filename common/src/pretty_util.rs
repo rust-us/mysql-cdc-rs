@@ -1,10 +1,10 @@
-use std::fmt::Debug;
-use std::time::Duration;
+use crate::config::load_style::Format;
 use byte_unit::{Byte, UnitType};
 use mysql_common::serde_json;
 use pretty_duration::pretty_duration;
 use serde::Serialize;
-use crate::config::load_style::Format;
+use std::fmt::Debug;
+use std::time::Duration;
 
 /// Duration 的格式化输出
 pub fn to_duration_pretty(duration: &Duration) -> String {
@@ -16,10 +16,7 @@ pub fn to_duration_pretty(duration: &Duration) -> String {
     //         plural_labels: None,
     //     })
     // )
-    pretty_duration(
-        &duration,
-        None
-    )
+    pretty_duration(&duration, None)
 }
 
 /// 字节大小 的格式化输出
@@ -36,26 +33,22 @@ pub fn to_string_pretty<T: Sized + Serialize + Debug>(f: &Format, val: &T) -> St
             let serde_json = serde_json::to_string_pretty(val);
 
             match serde_json {
-                Ok(v) => {
-                    v
-                },
+                Ok(v) => v,
                 Err(_e) => {
                     format!("to_string_pretty Json error:{:?}", val)
                 }
             }
-        },
+        }
         Format::Yaml => {
             let serde_yaml = serde_yaml::to_string(val);
 
             match serde_yaml {
-                Ok(v) => {
-                    v
-                },
+                Ok(v) => v,
                 Err(_e) => {
                     format!("to_string_pretty Yaml error:{:?}", val)
                 }
             }
-        },
+        }
         Format::None => {
             format!("{:?}", val)
         }

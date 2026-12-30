@@ -1,8 +1,3 @@
-use std::collections::HashMap;
-use std::io::Cursor;
-use byteorder::{LittleEndian, ReadBytesExt};
-use serde::Serialize;
-use common::err::decode_error::ReError;
 use crate::decoder::table_cache_manager::TableCacheManager;
 use crate::events::declare::log_event::LogEvent;
 use crate::events::event_header::Header;
@@ -10,7 +5,12 @@ use crate::events::event_raw::HeaderRef;
 use crate::events::log_context::LogContextRef;
 use crate::events::protocol::table_map_event::TableMapEvent;
 use crate::events::UserVarType;
-use crate::utils::{read_string};
+use crate::utils::read_string;
+use byteorder::{LittleEndian, ReadBytesExt};
+use common::err::decode_error::ReError;
+use serde::Serialize;
+use std::collections::HashMap;
+use std::io::Cursor;
 
 /// A USER_VAR_EVENT is written every time a statement uses a user defined variable.
 /// <a href="https://mariadb.com/kb/en/user_var_event/">See more</a>
@@ -48,9 +48,7 @@ pub struct VariableValue {
     pub flags: Option<u8>,
 }
 
-impl UserVarEvent {
-
-}
+impl UserVarEvent {}
 
 impl LogEvent for UserVarEvent {
     fn get_type_name(&self) -> String {
@@ -68,7 +66,10 @@ impl LogEvent for UserVarEvent {
         _context: LogContextRef,
         _table_map: Option<&HashMap<u64, TableMapEvent>>,
         _table_cache_manager: Option<&TableCacheManager>,
-    ) -> Result<UserVarEvent, ReError> where Self: Sized {
+    ) -> Result<UserVarEvent, ReError>
+    where
+        Self: Sized,
+    {
         let name_len = cursor.read_u32::<LittleEndian>()?;
         let name = read_string(cursor, name_len as usize)?;
 
@@ -138,11 +139,11 @@ impl LogEvent for UserVarEvent {
 
 #[cfg(test)]
 mod tests {
-    use std::io::Cursor;
     use crate::events::declare::log_event::LogEvent;
     use crate::events::event_raw::HeaderRef;
     use crate::events::log_context::LogContextRef;
     use crate::events::protocol::user_var_event::UserVarEvent;
+    use std::io::Cursor;
 
     #[test]
     fn parse_user_var_event() {
@@ -152,7 +153,14 @@ mod tests {
         ];
         let mut cursor = Cursor::new(payload.as_slice());
 
-        let event = UserVarEvent::parse(&mut cursor, HeaderRef::default(), LogContextRef::default(), None, None).unwrap();
+        let event = UserVarEvent::parse(
+            &mut cursor,
+            HeaderRef::default(),
+            LogContextRef::default(),
+            None,
+            None,
+        )
+        .unwrap();
         assert_eq!(String::from("foo"), event.name);
         assert_eq!(false, event.value.is_none());
 

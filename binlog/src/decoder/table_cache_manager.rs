@@ -1,9 +1,9 @@
+use crate::ast::query_parser::TableInfo;
 use std::collections::HashMap;
-use crate::ast::query_parser::{TableInfo};
 
 #[derive(Debug, Clone)]
 pub struct TableCacheManager {
-    map: HashMap</*u64*/String, TableInfo>,
+    map: HashMap</*u64*/ String, TableInfo>,
 }
 
 impl TableCacheManager {

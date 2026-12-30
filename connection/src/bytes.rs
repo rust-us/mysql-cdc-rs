@@ -1,14 +1,15 @@
-use std::io;
-use std::io::{Cursor, Write};
+use crate::declar::auth_plugin_names::AuthPlugin;
+use crate::NULL_TERMINATOR;
 use byteorder::WriteBytesExt;
 use sha1::Sha1;
 use sha2::{Digest, Sha256};
-use crate::declar::auth_plugin_names::AuthPlugin;
-use crate::NULL_TERMINATOR;
+use std::io;
+use std::io::{Cursor, Write};
 
 pub fn write_null_term_string(
     cursor: &mut Cursor<&mut Vec<u8>>,
-    str: &String) -> Result<(), io::Error> {
+    str: &String,
+) -> Result<(), io::Error> {
     cursor.write_all(str.as_bytes())?;
     cursor.write_u8(NULL_TERMINATOR)?;
 

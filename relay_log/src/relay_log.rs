@@ -78,86 +78,44 @@ impl RelayColumnInfo {
         let column_name = binlog_column_info.get_name();
         if let Some(binlog_column_type) = binlog_column_info.get_c_type().take() {
             let column_type = match binlog_column_type {
-                SrcColumnType::Null => {
-                    DstColumnType::Null
-                }
+                SrcColumnType::Null => DstColumnType::Null,
                 // Decimal
-                SrcColumnType::Decimal |
-                SrcColumnType::NewDecimal => {
-                    DstColumnType::Decimal
-                }
+                SrcColumnType::Decimal | SrcColumnType::NewDecimal => DstColumnType::Decimal,
                 // Int
-                SrcColumnType::Tiny |
-                SrcColumnType::Int24 |
-                SrcColumnType::Year => {
+                SrcColumnType::Tiny | SrcColumnType::Int24 | SrcColumnType::Year => {
                     DstColumnType::Int
                 }
-                SrcColumnType::Short => {
-                    DstColumnType::Short
-                }
+                SrcColumnType::Short => DstColumnType::Short,
                 // Long
-                SrcColumnType::Long |
-                SrcColumnType::LongLong => {
-                    DstColumnType::Long
-                }
-                SrcColumnType::Float => {
-                    DstColumnType::Float
-                }
-                SrcColumnType::Double => {
-                    DstColumnType::Double
-                }
+                SrcColumnType::Long | SrcColumnType::LongLong => DstColumnType::Long,
+                SrcColumnType::Float => DstColumnType::Float,
+                SrcColumnType::Double => DstColumnType::Double,
                 // Timestamp
-                SrcColumnType::Timestamp |
-                SrcColumnType::Timestamp2 => {
-                    DstColumnType::Timestamp
-                }
+                SrcColumnType::Timestamp | SrcColumnType::Timestamp2 => DstColumnType::Timestamp,
                 // Date
-                SrcColumnType::Date |
-                SrcColumnType::NewDate => {
-                    DstColumnType::Date
-                }
+                SrcColumnType::Date | SrcColumnType::NewDate => DstColumnType::Date,
                 // Time
-                SrcColumnType::Time |
-                SrcColumnType::Time2 => {
-                    DstColumnType::Time
-                }
+                SrcColumnType::Time | SrcColumnType::Time2 => DstColumnType::Time,
                 // DateTime
-                SrcColumnType::DateTime |
-                SrcColumnType::DateTime2 => {
-                    DstColumnType::DateTime
-                }
+                SrcColumnType::DateTime | SrcColumnType::DateTime2 => DstColumnType::DateTime,
                 // String
-                SrcColumnType::VarChar |
-                SrcColumnType::Enum |
-                SrcColumnType::Set |
-                SrcColumnType::VarString |
-                SrcColumnType::String |
-                SrcColumnType::Array => {
-                    DstColumnType::String
-                }
-                SrcColumnType::Bit => {
-                    DstColumnType::Bitmap
-                }
-                SrcColumnType::Bool => {
-                    DstColumnType::Boolean
-                }
-                SrcColumnType::Json => {
-                    DstColumnType::JSON
-                }
+                SrcColumnType::VarChar
+                | SrcColumnType::Enum
+                | SrcColumnType::Set
+                | SrcColumnType::VarString
+                | SrcColumnType::String
+                | SrcColumnType::Array => DstColumnType::String,
+                SrcColumnType::Bit => DstColumnType::Bitmap,
+                SrcColumnType::Bool => DstColumnType::Boolean,
+                SrcColumnType::Json => DstColumnType::JSON,
                 // Blob
-                SrcColumnType::TinyBlob |
-                SrcColumnType::MediumBlob |
-                SrcColumnType::LongBlob |
-                SrcColumnType::Blob => {
-                    DstColumnType::Blob
-                }
-                SrcColumnType::Geometry => {
-                    DstColumnType::Geometry
-                }
+                SrcColumnType::TinyBlob
+                | SrcColumnType::MediumBlob
+                | SrcColumnType::LongBlob
+                | SrcColumnType::Blob => DstColumnType::Blob,
+                SrcColumnType::Geometry => DstColumnType::Geometry,
                 // todo 未知？
-                SrcColumnType::Invalid => {
-                    DstColumnType::Other
-                }
+                SrcColumnType::Invalid => DstColumnType::Other,
             };
             Self {
                 column_type,
@@ -187,111 +145,105 @@ pub struct RelayRowData {
 
 impl RelayRowData {
     fn from_binlog_row(binlog_row: &RowData) -> Self {
-        let values: Vec<Value> = binlog_row.get_cells().iter().map(|c| {
-            if let Some(v) = c {
-                match v {
-                    // `TinyInt`,`SmallInt`,`MediumInt`,`Int` => `Int`
-                    SrcColumnValue::TinyInt(data) => {
-                        Value::Int(*data as i32)
-                    }
-                    SrcColumnValue::SmallInt(data) => {
-                        Value::Int(*data as i32)
-                    }
-                    SrcColumnValue::MediumInt(data) => {
-                        Value::Int(*data as i32)
-                    }
-                    SrcColumnValue::Int(data) => {
-                        Value::Int(*data as i32)
-                    }
-                    // `BigInt` => `Long`
-                    SrcColumnValue::BigInt(data) => {
-                        Value::Long(*data as i64)
-                    }
-                    SrcColumnValue::Float(data) => {
-                        Value::Float(*data)
-                    }
-                    SrcColumnValue::Double(data) => {
-                        Value::Double(*data)
-                    }
-                    SrcColumnValue::Decimal(data) => {
-                        Value::Decimal(data.to_string())
-                    }
-                    SrcColumnValue::String(data) => {
-                        Value::String(data.to_string())
-                    }
-                    SrcColumnValue::Blob(data) => {
-                        Value::Blob(data.to_vec())
-                    }
-                    // Year => Int
-                    SrcColumnValue::Year(data) => {
-                        Value::Int(*data as i32)
-                    }
-                    SrcColumnValue::Date(data) => {
-                        if let Some(naive_date) = NaiveDate::from_ymd_opt(data.year as i32, data.month as u32, data.day as u32) {
-                            if let Some(naive_datetime) = naive_date.and_hms_milli_opt(0, 0, 0, 0) {
-                                Value::Date(naive_datetime.and_utc().timestamp_millis())
+        let values: Vec<Value> = binlog_row
+            .get_cells()
+            .iter()
+            .map(|c| {
+                if let Some(v) = c {
+                    match v {
+                        // `TinyInt`,`SmallInt`,`MediumInt`,`Int` => `Int`
+                        SrcColumnValue::TinyInt(data) => Value::Int(*data as i32),
+                        SrcColumnValue::SmallInt(data) => Value::Int(*data as i32),
+                        SrcColumnValue::MediumInt(data) => Value::Int(*data as i32),
+                        SrcColumnValue::Int(data) => Value::Int(*data as i32),
+                        // `BigInt` => `Long`
+                        SrcColumnValue::BigInt(data) => Value::Long(*data as i64),
+                        SrcColumnValue::Float(data) => Value::Float(*data),
+                        SrcColumnValue::Double(data) => Value::Double(*data),
+                        SrcColumnValue::Decimal(data) => Value::Decimal(data.to_string()),
+                        SrcColumnValue::String(data) => Value::String(data.to_string()),
+                        SrcColumnValue::Blob(data) => Value::Blob(data.to_vec()),
+                        // Year => Int
+                        SrcColumnValue::Year(data) => Value::Int(*data as i32),
+                        SrcColumnValue::Date(data) => {
+                            if let Some(naive_date) = NaiveDate::from_ymd_opt(
+                                data.year as i32,
+                                data.month as u32,
+                                data.day as u32,
+                            ) {
+                                if let Some(naive_datetime) =
+                                    naive_date.and_hms_milli_opt(0, 0, 0, 0)
+                                {
+                                    Value::Date(naive_datetime.and_utc().timestamp_millis())
+                                } else {
+                                    warn!("Date parse error.");
+                                    Value::Null
+                                }
                             } else {
                                 warn!("Date parse error.");
                                 Value::Null
                             }
-                        } else {
-                            warn!("Date parse error.");
-                            Value::Null
                         }
-                    }
-                    SrcColumnValue::Time(data) => {
-                        if let Some(naive_time) = NaiveTime::from_hms_milli_opt(data.hour as u32, data.minute as u32, data.second as u32, data.millis) {
-                            let now_date = Utc::now().date_naive();
-                            Value::Time(NaiveDateTime::new(now_date, naive_time).and_utc().timestamp_millis())
-                        } else {
-                            warn!("Time parse error.");
-                            Value::Null
+                        SrcColumnValue::Time(data) => {
+                            if let Some(naive_time) = NaiveTime::from_hms_milli_opt(
+                                data.hour as u32,
+                                data.minute as u32,
+                                data.second as u32,
+                                data.millis,
+                            ) {
+                                let now_date = Utc::now().date_naive();
+                                Value::Time(
+                                    NaiveDateTime::new(now_date, naive_time)
+                                        .and_utc()
+                                        .timestamp_millis(),
+                                )
+                            } else {
+                                warn!("Time parse error.");
+                                Value::Null
+                            }
                         }
-                    }
-                    SrcColumnValue::DateTime(data) => {
-                        if let Some(naive_date) = NaiveDate::from_ymd_opt(data.year as i32, data.month as u32, data.day as u32) {
-                            if let Some(naive_datetime) = naive_date.and_hms_milli_opt(data.hour as u32, data.minute as u32, data.second as u32, data.millis) {
-                                Value::DateTime(naive_datetime.and_utc().timestamp_millis())
+                        SrcColumnValue::DateTime(data) => {
+                            if let Some(naive_date) = NaiveDate::from_ymd_opt(
+                                data.year as i32,
+                                data.month as u32,
+                                data.day as u32,
+                            ) {
+                                if let Some(naive_datetime) = naive_date.and_hms_milli_opt(
+                                    data.hour as u32,
+                                    data.minute as u32,
+                                    data.second as u32,
+                                    data.millis,
+                                ) {
+                                    Value::DateTime(naive_datetime.and_utc().timestamp_millis())
+                                } else {
+                                    warn!("DateTime parse error.");
+                                    Value::Null
+                                }
                             } else {
                                 warn!("DateTime parse error.");
                                 Value::Null
                             }
-                        } else {
-                            warn!("DateTime parse error.");
-                            Value::Null
                         }
-                    }
-                    SrcColumnValue::Timestamp(data) => {
-                        Value::Timestamp(*data as i64)
-                    }
+                        SrcColumnValue::Timestamp(data) => Value::Timestamp(*data as i64),
 
-                    // todo 暂不支持的类型：`Bit`,`Enum`,`Set`
-                    SrcColumnValue::Bit(_data) => {
-                        Value::Null
+                        // todo 暂不支持的类型：`Bit`,`Enum`,`Set`
+                        SrcColumnValue::Bit(_data) => Value::Null,
+                        SrcColumnValue::Enum(_data) => Value::Null,
+                        SrcColumnValue::Set(_data) => Value::Null,
                     }
-                    SrcColumnValue::Enum(_data) => {
-                        Value::Null
-                    }
-                    SrcColumnValue::Set(_data) => {
-                        Value::Null
-                    }
+                } else {
+                    Value::Null
                 }
-            } else {
-                Value::Null
-            }
-        }).collect();
+            })
+            .collect();
 
-        Self {
-            values
-        }
+        Self { values }
     }
 }
 
 impl Default for RelayRowData {
     fn default() -> Self {
-        Self {
-            values: vec![]
-        }
+        Self { values: vec![] }
     }
 }
 
@@ -304,18 +256,18 @@ impl RelayLog {
                 if let Some(table) = e.get_table_map_event() {
                     let event_log_pos = e.get_header().get_log_pos();
                     let event_name = e.get_type_name();
-                    let insert_rows: Vec<RelayRowData> = e.get_rows()
+                    let insert_rows: Vec<RelayRowData> = e
+                        .get_rows()
                         .iter()
-                        .map(|r| {
-                            RelayRowData::from_binlog_row(r)
-                        }).collect();
+                        .map(|r| RelayRowData::from_binlog_row(r))
+                        .collect();
                     let database_name = table.get_database_name();
                     let table_name = table.get_table_name();
-                    let columns = table.get_column_infos()
+                    let columns = table
+                        .get_column_infos()
                         .iter()
-                        .map(|c| {
-                            RelayColumnInfo::from_binlog_column_info(c)
-                        }).collect();
+                        .map(|c| RelayColumnInfo::from_binlog_column_info(c))
+                        .collect();
                     let relay_command = RelayCommand::Insert(insert_rows);
                     Self {
                         src_type,
@@ -334,18 +286,23 @@ impl RelayLog {
                 if let Some(table) = e.get_table_map_event() {
                     let event_log_pos = e.get_header().get_log_pos();
                     let event_name = e.get_type_name();
-                    let update_rows: Vec<(RelayRowData, RelayRowData)> = e.rows
+                    let update_rows: Vec<(RelayRowData, RelayRowData)> = e
+                        .rows
                         .iter()
                         .map(|r| {
-                            (RelayRowData::from_binlog_row(&(r.get_before_update())), RelayRowData::from_binlog_row(&(r.get_after_update())))
-                        }).collect();
+                            (
+                                RelayRowData::from_binlog_row(&(r.get_before_update())),
+                                RelayRowData::from_binlog_row(&(r.get_after_update())),
+                            )
+                        })
+                        .collect();
                     let database_name = table.get_database_name();
                     let table_name = table.get_table_name();
-                    let columns = table.get_column_infos()
+                    let columns = table
+                        .get_column_infos()
                         .iter()
-                        .map(|c| {
-                            RelayColumnInfo::from_binlog_column_info(c)
-                        }).collect();
+                        .map(|c| RelayColumnInfo::from_binlog_column_info(c))
+                        .collect();
                     let relay_command = RelayCommand::Update(update_rows);
                     Self {
                         src_type,
@@ -364,16 +321,18 @@ impl RelayLog {
                 if let Some(table) = e.get_table_map_event() {
                     let event_log_pos = e.get_header().get_log_pos();
                     let event_name = e.get_type_name();
-                    let delete_rows: Vec<RelayRowData> = e.get_rows().iter().map(|r| {
-                        RelayRowData::from_binlog_row(r)
-                    }).collect();
+                    let delete_rows: Vec<RelayRowData> = e
+                        .get_rows()
+                        .iter()
+                        .map(|r| RelayRowData::from_binlog_row(r))
+                        .collect();
                     let database_name = table.get_database_name();
                     let table_name = table.get_table_name();
-                    let columns = table.get_column_infos()
+                    let columns = table
+                        .get_column_infos()
                         .iter()
-                        .map(|c| {
-                            RelayColumnInfo::from_binlog_column_info(c)
-                        }).collect();
+                        .map(|c| RelayColumnInfo::from_binlog_column_info(c))
+                        .collect();
                     let relay_command = RelayCommand::Delete(delete_rows);
                     Self {
                         src_type,

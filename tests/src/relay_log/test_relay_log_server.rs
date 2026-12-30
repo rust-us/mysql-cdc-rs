@@ -12,7 +12,7 @@ use relay_log::relay_log_server::RelayLogServer;
 use crate::relay_log::test_relay_log;
 
 #[tokio::test]
-pub async fn test_server() -> CResult<()>{
+pub async fn test_server() -> CResult<()> {
     TracingFactory::init_log(true);
 
     let events = test_relay_log::get_table_map_event_write_rows_log_event();
@@ -34,11 +34,17 @@ pub async fn test_server() -> CResult<()>{
         }
     });
 
-    info!("before relay log server state: {}", server.is_running().unwrap());
+    info!(
+        "before relay log server state: {}",
+        server.is_running().unwrap()
+    );
 
     let _ = join!(send_task);
 
-    info!("after relay log server state: {}", server.is_running().unwrap());
+    info!(
+        "after relay log server state: {}",
+        server.is_running().unwrap()
+    );
 
     tokio::time::sleep(Duration::from_secs(10)).await;
 

@@ -4,9 +4,9 @@ use std::fs::File;
 use std::io::Read;
 use std::path::Path;
 
-use serde::{Deserialize, Serialize};
 use crate::binlog::PAYLOAD_BUFFER_SIZE;
 use crate::config::load_style::LoadStyle;
+use serde::{Deserialize, Serialize};
 
 use crate::err::decode_error::ReError;
 
@@ -227,12 +227,8 @@ impl BaseConfig {
 impl BinlogConfig {
     pub fn get_host(&self) -> &str {
         match self.host.as_ref() {
-            None => {
-                ""
-            }
-            Some(s) => {
-                &s
-            }
+            None => "",
+            Some(s) => &s,
         }
     }
 
@@ -247,12 +243,8 @@ impl BinlogConfig {
 
     pub fn get_port(&self) -> u16 {
         match self.port.as_ref() {
-            None => {
-                0
-            }
-            Some(p) => {
-                p.clone()
-            }
+            None => 0,
+            Some(p) => p.clone(),
         }
     }
 
@@ -272,8 +264,7 @@ pub fn read_config<P: AsRef<Path>>(path: P) -> Result<RepConfig, ReError> {
     let mut s = String::new();
 
     let _ = file.read_to_string(&mut s);
-    toml::from_str(s.as_str())
-        .map_err(|e| ReError::ConfigFileParseErr(e.to_string()))
+    toml::from_str(s.as_str()).map_err(|e| ReError::ConfigFileParseErr(e.to_string()))
 }
 
 #[cfg(test)]
@@ -285,7 +276,7 @@ mod test {
     fn test() -> CResult<()> {
         let c = read_config("../conf/replayer.toml");
 
-        let rs =c.is_ok();
+        let rs = c.is_ok();
         assert!(rs);
         Ok(())
     }

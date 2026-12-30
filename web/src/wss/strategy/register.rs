@@ -1,10 +1,10 @@
-use std::collections::HashMap;
-use std::sync::Arc;
-use tokio::runtime::Runtime;
-use common::server::Server;
 use crate::web_error::WResult;
 use crate::wss::session::WssSessionRef;
 use crate::wss::strategy::WSSStrategy;
+use common::server::Server;
+use std::collections::HashMap;
+use std::sync::Arc;
+use tokio::runtime::Runtime;
 
 pub struct StartBinlogStrategyEvent {
     _inner_data: HashMap<String, String>,
@@ -19,7 +19,8 @@ impl WSSStrategy for StartBinlogStrategyEvent {
         tokio::runtime::Builder::new_multi_thread()
             // 启用所有tokio特性， 如 IO 和定时器服务
             .enable_all()
-            .build().unwrap()
+            .build()
+            .unwrap()
             .block_on(async {
                 let session_lock = self.session.lock(); // 对于 RwLock，使用 try_lock 或 lock 并处理 Result
                 let _ = session_lock.unwrap().start().await; // start() 是异步的

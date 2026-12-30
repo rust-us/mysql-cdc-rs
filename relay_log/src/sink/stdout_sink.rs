@@ -2,8 +2,8 @@ use std::io::{self, Write};
 
 use serde::Serialize;
 
-use common::err::CResult;
 use common::err::decode_error::ReError;
+use common::err::CResult;
 
 use crate::relay_log::RelayLog;
 use crate::sink::RelaySink;

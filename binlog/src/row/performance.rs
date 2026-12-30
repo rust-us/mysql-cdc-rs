@@ -1,13 +1,16 @@
-use std::io::{Cursor, Read};
-use byteorder::{LittleEndian, ReadBytesExt};
-use common::binlog::column::column_type::SrcColumnType;
-use common::binlog::column::column_value::SrcColumnValue;
-use common::err::decode_error::ReError;
 use crate::events::protocol::table_map_event::TableMapEvent;
 use crate::row::actual_string_type::get_actual_string_type;
 use crate::row::decimal::parse_decimal;
 use crate::row::row_data::RowData;
-use crate::utils::{parse_bit, parse_blob, parse_date, parse_date_time, parse_date_time2, parse_string, parse_time, parse_time2, parse_timestamp, parse_timestamp2, parse_year};
+use crate::utils::{
+    parse_bit, parse_blob, parse_date, parse_date_time, parse_date_time2, parse_string, parse_time,
+    parse_time2, parse_timestamp, parse_timestamp2, parse_year,
+};
+use byteorder::{LittleEndian, ReadBytesExt};
+use common::binlog::column::column_type::SrcColumnType;
+use common::binlog::column::column_value::SrcColumnValue;
+use common::err::decode_error::ReError;
+use std::io::{Cursor, Read};
 
 /// Zero-copy bitmap processing for null value detection
 #[derive(Debug, Clone)]
@@ -27,14 +30,14 @@ impl<'a> ZeroCopyBitmap<'a> {
         if bit_index >= self.bit_count {
             return false;
         }
-        
+
         let byte_index = bit_index / 8;
         let bit_offset = bit_index % 8;
-        
+
         if byte_index >= self.data.len() {
             return false;
         }
-        
+
         (self.data[byte_index] & (1 << bit_offset)) != 0
     }
 
@@ -73,11 +76,11 @@ impl OptimizedRowParser {
         cells_included: usize,
     ) -> Result<RowData, ReError> {
         let column_types = table_map.get_column_types();
-        
+
         // Pre-allocate or reuse buffer to avoid repeated allocations
         self.row_buffer.clear();
         self.row_buffer.reserve(column_types.len());
-        
+
         // Create zero-copy bitmap for null checking
         let null_bitmap = ZeroCopyBitmap::new(null_bitmap_data, cells_included);
 
@@ -89,7 +92,7 @@ impl OptimizedRowParser {
                 self.row_buffer.push(None);
                 continue;
             }
-            
+
             // Column is present and has null value
             if null_bitmap.is_set(i - skipped_columns) {
                 self.row_buffer.push(None);
@@ -153,13 +156,17 @@ impl OptimizedRowParser {
             SrcColumnType::Year => SrcColumnValue::Year(parse_year(cursor, metadata)?),
             SrcColumnType::Date => SrcColumnValue::Date(parse_date(cursor, metadata)?),
             SrcColumnType::Time => SrcColumnValue::Time(parse_time(cursor, metadata)?),
-            SrcColumnType::Timestamp => SrcColumnValue::Timestamp(parse_timestamp(cursor, metadata)?),
+            SrcColumnType::Timestamp => {
+                SrcColumnValue::Timestamp(parse_timestamp(cursor, metadata)?)
+            }
             SrcColumnType::DateTime => SrcColumnValue::DateTime(parse_date_time(cursor, metadata)?),
             SrcColumnType::Time2 => SrcColumnValue::Time(parse_time2(cursor, metadata)?),
             SrcColumnType::Timestamp2 => {
                 SrcColumnValue::Timestamp(parse_timestamp2(cursor, metadata)?)
             }
-            SrcColumnType::DateTime2 => SrcColumnValue::DateTime(parse_date_time2(cursor, metadata)?),
+            SrcColumnType::DateTime2 => {
+                SrcColumnValue::DateTime(parse_date_time2(cursor, metadata)?)
+            }
             /* MySQL-specific data types */
             SrcColumnType::Geometry => SrcColumnValue::Blob(parse_blob(cursor, metadata)?),
             SrcColumnType::Json => {
@@ -189,7 +196,10 @@ impl Default for OptimizedRowParser {
 }
 
 /// Memory-efficient bitmap reader that reads directly from cursor
-pub fn read_bitmap_zero_copy(cursor: &mut Cursor<&[u8]>, bit_count: usize) -> Result<Vec<u8>, ReError> {
+pub fn read_bitmap_zero_copy(
+    cursor: &mut Cursor<&[u8]>,
+    bit_count: usize,
+) -> Result<Vec<u8>, ReError> {
     let byte_count = (bit_count + 7) / 8; // Round up to nearest byte
     let mut bitmap_data = vec![0u8; byte_count];
     cursor.read_exact(&mut bitmap_data)?;
@@ -200,12 +210,12 @@ pub fn read_bitmap_zero_copy(cursor: &mut Cursor<&[u8]>, bit_count: usize) -> Re
 pub fn count_set_bits_optimized(bitmap_data: &[u8], bit_count: usize) -> usize {
     let mut count = 0;
     let full_bytes = bit_count / 8;
-    
+
     // Count bits in full bytes using bit manipulation
     for &byte in &bitmap_data[..full_bytes] {
         count += byte.count_ones() as usize;
     }
-    
+
     // Handle remaining bits in the last partial byte
     if bit_count % 8 != 0 {
         let remaining_bits = bit_count % 8;
@@ -214,7 +224,7 @@ pub fn count_set_bits_optimized(bitmap_data: &[u8], bit_count: usize) -> usize {
             count += (last_byte & mask).count_ones() as usize;
         }
     }
-    
+
     count
 }
 
@@ -337,29 +347,28 @@ impl RowParsingStats {
 #[cfg(test)]
 mod tests {
     use super::*;
-    
 
     #[test]
     fn test_zero_copy_bitmap() {
         let data = vec![0b10101010, 0b11110000];
         let bitmap = ZeroCopyBitmap::new(&data, 16);
-        
+
         // Test bit checking
         assert!(!bitmap.is_set(0)); // bit 0 is 0
-        assert!(bitmap.is_set(1));  // bit 1 is 1
+        assert!(bitmap.is_set(1)); // bit 1 is 1
         assert!(!bitmap.is_set(2)); // bit 2 is 0
-        assert!(bitmap.is_set(3));  // bit 3 is 1
-        
+        assert!(bitmap.is_set(3)); // bit 3 is 1
+
         // Test bits in second byte
-        assert!(!bitmap.is_set(8));  // bit 8 is 0
-        assert!(!bitmap.is_set(9));  // bit 9 is 0
+        assert!(!bitmap.is_set(8)); // bit 8 is 0
+        assert!(!bitmap.is_set(9)); // bit 9 is 0
         assert!(!bitmap.is_set(10)); // bit 10 is 0
         assert!(!bitmap.is_set(11)); // bit 11 is 0
-        assert!(bitmap.is_set(12));  // bit 12 is 1
-        assert!(bitmap.is_set(13));  // bit 13 is 1
-        assert!(bitmap.is_set(14));  // bit 14 is 1
-        assert!(bitmap.is_set(15));  // bit 15 is 1
-        
+        assert!(bitmap.is_set(12)); // bit 12 is 1
+        assert!(bitmap.is_set(13)); // bit 13 is 1
+        assert!(bitmap.is_set(14)); // bit 14 is 1
+        assert!(bitmap.is_set(15)); // bit 15 is 1
+
         // Test out of bounds
         assert!(!bitmap.is_set(16));
         assert!(!bitmap.is_set(100));
@@ -368,11 +377,11 @@ mod tests {
     #[test]
     fn test_count_set_bits_optimized() {
         let data = vec![0b11111111, 0b00001111, 0b10101010];
-        
+
         // Test full bytes
         assert_eq!(count_set_bits_optimized(&data[..1], 8), 8);
         assert_eq!(count_set_bits_optimized(&data[..2], 16), 12);
-        
+
         // Test partial last byte
         assert_eq!(count_set_bits_optimized(&data, 20), 14); // 8 + 4 + 2 bits set (first 4 bits of 0b10101010 = 0b1010 = 2 bits)
         assert_eq!(count_set_bits_optimized(&data, 18), 13); // 8 + 4 + 1 bits set (first 2 bits of 0b10101010 = 0b10 = 1 bit)
@@ -381,26 +390,26 @@ mod tests {
     #[test]
     fn test_row_data_pool() {
         let mut pool = RowDataPool::new(2);
-        
+
         // Test getting buffer from empty pool
         let buffer1 = pool.get_row_buffer(10);
         assert_eq!(buffer1.capacity(), 10);
         assert_eq!(pool.pool_size(), 0);
-        
+
         // Test returning buffer to pool
         pool.return_row_buffer(buffer1);
         assert_eq!(pool.pool_size(), 1);
-        
+
         // Test getting buffer from pool
         let buffer2 = pool.get_row_buffer(5);
         assert_eq!(pool.pool_size(), 0);
-        
+
         // Test pool size limit
         pool.return_row_buffer(buffer2);
         pool.return_row_buffer(Vec::new());
         pool.return_row_buffer(Vec::new()); // Should be dropped due to size limit
         assert_eq!(pool.pool_size(), 2);
-        
+
         // Test clear
         pool.clear();
         assert_eq!(pool.pool_size(), 0);
@@ -409,12 +418,12 @@ mod tests {
     #[test]
     fn test_row_parsing_stats() {
         let mut stats = RowParsingStats::new();
-        
+
         // Test initial state
         assert_eq!(stats.rows_parsed, 0);
         assert_eq!(stats.average_parse_time_ns(), 0.0);
         assert_eq!(stats.cache_hit_ratio(), 0.0);
-        
+
         // Test adding data
         stats.add_row(100, 1000);
         stats.add_row(200, 2000);
@@ -422,17 +431,17 @@ mod tests {
         assert_eq!(stats.bytes_processed, 300);
         assert_eq!(stats.parse_time_ns, 3000);
         assert_eq!(stats.average_parse_time_ns(), 1500.0);
-        
+
         // Test cache statistics
         stats.add_cache_hit();
         stats.add_cache_hit();
         stats.add_cache_miss();
         assert_eq!(stats.cache_hit_ratio(), 2.0 / 3.0);
-        
+
         // Test throughput calculation
         let throughput = stats.throughput_rows_per_second(1_000_000_000); // 1 second
         assert_eq!(throughput, 2.0);
-        
+
         // Test reset
         stats.reset();
         assert_eq!(stats.rows_parsed, 0);
@@ -442,10 +451,10 @@ mod tests {
     #[test]
     fn test_optimized_row_parser() {
         let parser = OptimizedRowParser::new();
-        
+
         // Test that parser can be created and reused
         assert_eq!(parser.row_buffer.len(), 0);
-        
+
         // The parser should be ready for use
         // (Actual parsing tests would require more complex setup with real table map data)
     }

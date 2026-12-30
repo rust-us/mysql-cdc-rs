@@ -229,12 +229,7 @@ fn read_array(body: &[u8], large: bool, base: usize) -> Result<String, ReError> 
 ///
 /// 非内联类型的偏移基准是**当前容器的 `body` 起点**(即其类型字节之后)，
 /// 不是 `values_start`，也不是整篇文档起点 —— 已用真实字节验证。
-fn read_entry(
-    body: &[u8],
-    offset: usize,
-    large: bool,
-    base: usize,
-) -> Result<String, ReError> {
+fn read_entry(body: &[u8], offset: usize, large: bool, base: usize) -> Result<String, ReError> {
     let type_code = *body
         .get(offset)
         .ok_or_else(|| truncated("json value entry type", offset + 1, body.len()))?;
@@ -457,7 +452,10 @@ fn read_lenenc(data: &[u8]) -> Result<(u64, usize), ReError> {
         }
         0xFD => {
             let b = need(4)?;
-            Ok(((b[0] as u64) | ((b[1] as u64) << 8) | ((b[2] as u64) << 16), 4))
+            Ok((
+                (b[0] as u64) | ((b[1] as u64) << 8) | ((b[2] as u64) << 16),
+                4,
+            ))
         }
         0xFE => {
             let b = need(9)?;
@@ -542,13 +540,22 @@ mod tests {
     #[test]
     fn test_decode_real_flat_object() {
         let bytes = hex(REAL_FLAT_OBJECT);
-        assert_eq!(195, bytes.len(), "fixture should be the real 195-byte value");
+        assert_eq!(
+            195,
+            bytes.len(),
+            "fixture should be the real 195-byte value"
+        );
 
         let value = decode_value(&bytes);
         let object = value.as_object().expect("should be a JSON object");
         assert_eq!(20, object.len());
         for i in 0..20 {
-            assert_eq!(Some(&json!(i)), object.get(&format!("k{}", i)), "key k{}", i);
+            assert_eq!(
+                Some(&json!(i)),
+                object.get(&format!("k{}", i)),
+                "key k{}",
+                i
+            );
         }
     }
 
@@ -585,7 +592,10 @@ mod tests {
         assert_eq!(json!(4294967295u32), decode_value(&hex("08 ff ff ff ff")));
 
         // 真实语料: "big" = 123456789012345 (int64)
-        assert_eq!(json!(123456789012345i64), decode_value(&hex("09 79 df 0d 86 48 70 00 00")));
+        assert_eq!(
+            json!(123456789012345i64),
+            decode_value(&hex("09 79 df 0d 86 48 70 00 00"))
+        );
         // 真实语料: "u" = 18446744073709551615 (uint64)
         assert_eq!(
             json!(18446744073709551615u64),
@@ -599,14 +609,20 @@ mod tests {
     #[test]
     fn test_decode_real_opaque_decimals() {
         // "a" = -3.5 → opaque NEWDECIMAL, precision=2 scale=1
-        assert_eq!("-3.5", decode_mysql_json_text(&hex("0f f6 04 02 01 7c fa")).unwrap());
+        assert_eq!(
+            "-3.5",
+            decode_mysql_json_text(&hex("0f f6 04 02 01 7c fa")).unwrap()
+        );
         // "b" = 12345.6789 → precision=9 scale=4
         assert_eq!(
             "12345.6789",
             decode_mysql_json_text(&hex("0f f6 07 09 04 80 30 39 1a 85")).unwrap()
         );
         // "d" = -0.001 → precision=4 scale=3(部分组 + 末尾补零)
-        assert_eq!("-0.001", decode_mysql_json_text(&hex("0f f6 05 04 03 7f ff fe")).unwrap());
+        assert_eq!(
+            "-0.001",
+            decode_mysql_json_text(&hex("0f f6 05 04 03 7f ff fe")).unwrap()
+        );
         // "e" = 123456789012345678901234567890.123456789 → precision=39 scale=9
         // 这是 f64 无法精确表示的值，必须逐位保真
         assert_eq!(
@@ -647,7 +663,11 @@ mod tests {
             .expect_err("unknown opaque type must not be silently decoded");
         let message = format!("{}", err);
         assert!(message.contains("opaque"), "got: {}", message);
-        assert!(message.contains("10"), "should name the custom type, got: {}", message);
+        assert!(
+            message.contains("10"),
+            "should name the custom type, got: {}",
+            message
+        );
     }
 
     #[test]

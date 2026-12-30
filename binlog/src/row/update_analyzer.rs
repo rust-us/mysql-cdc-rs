@@ -1,7 +1,7 @@
-use std::collections::HashMap;
-use common::err::decode_error::ReError;
-use crate::row::row_data::{UpdateRowData, FieldChange, IncrementalUpdate};
 use crate::events::protocol::table_map_event::TableMapEvent;
+use crate::row::row_data::{FieldChange, IncrementalUpdate, UpdateRowData};
+use common::err::decode_error::ReError;
+use std::collections::HashMap;
 
 /// Analyzer for update row data with advanced difference detection capabilities
 #[derive(Debug)]
@@ -32,7 +32,7 @@ impl Default for UpdateAnalysisConfig {
         Self {
             enable_difference_detection: true,
             sparse_update_threshold: 30.0, // Consider updates with <30% changed columns as sparse
-            max_memory_overhead: 50.0,     // Allow up to 50% memory overhead for difference detection
+            max_memory_overhead: 50.0, // Allow up to 50% memory overhead for difference detection
             enable_incremental_optimization: true,
             ignored_columns: Vec::new(),
         }
@@ -56,12 +56,18 @@ impl UpdateAnalysisStats {
         Self::default()
     }
 
-    pub fn add_analysis(&mut self, changed_fields: usize, total_fields: usize, is_sparse: bool, analysis_time_ns: u64) {
+    pub fn add_analysis(
+        &mut self,
+        changed_fields: usize,
+        total_fields: usize,
+        is_sparse: bool,
+        analysis_time_ns: u64,
+    ) {
         self.total_updates_analyzed += 1;
         self.total_fields_analyzed += total_fields as u64;
         self.changed_fields_detected += changed_fields as u64;
         self.analysis_time_ns += analysis_time_ns;
-        
+
         if is_sparse {
             self.sparse_updates_detected += 1;
         } else {
@@ -205,7 +211,7 @@ impl UpdateAnalyzer {
 
         for update in updates.iter_mut() {
             let analysis = self.analyze_single_update(update, table_map)?;
-            
+
             if analysis.optimization_recommended {
                 let incremental = update.to_incremental_update();
                 incremental_updates.push(incremental);
@@ -232,7 +238,9 @@ impl UpdateAnalyzer {
                 total_updates += 1;
                 for change in &diff.changed_fields {
                     if !self.config.ignored_columns.contains(&change.column_index) {
-                        *column_change_frequency.entry(change.column_index).or_insert(0) += 1;
+                        *column_change_frequency
+                            .entry(change.column_index)
+                            .or_insert(0) += 1;
                     }
                 }
             }
@@ -332,18 +340,18 @@ impl UpdateBatchAnalysis {
 
     pub fn add_update_analysis(&mut self, analysis: SingleUpdateAnalysis) {
         self.total_updates += 1;
-        
+
         if analysis.is_sparse_update {
             self.sparse_updates += 1;
         }
-        
+
         if analysis.optimization_recommended {
             self.optimizable_updates += 1;
         }
-        
+
         self.total_memory_overhead += analysis.memory_overhead_percentage;
         self.average_change_percentage += analysis.change_percentage;
-        
+
         self.update_analyses.push(analysis);
     }
 
@@ -375,7 +383,8 @@ pub struct PartialColumnPattern {
 impl PartialColumnPattern {
     /// Get columns that change more than the specified percentage of the time
     pub fn get_columns_above_frequency(&self, frequency_percentage: f64) -> Vec<usize> {
-        let threshold = (self.total_updates_analyzed as f64 * frequency_percentage / 100.0) as usize;
+        let threshold =
+            (self.total_updates_analyzed as f64 * frequency_percentage / 100.0) as usize;
         self.column_change_frequency
             .iter()
             .filter(|(_, &freq)| freq >= threshold)
@@ -386,7 +395,10 @@ impl PartialColumnPattern {
     /// Get the change frequency for a specific column
     pub fn get_column_frequency(&self, column_index: usize) -> f64 {
         if self.total_updates_analyzed > 0 {
-            let frequency = self.column_change_frequency.get(&column_index).unwrap_or(&0);
+            let frequency = self
+                .column_change_frequency
+                .get(&column_index)
+                .unwrap_or(&0);
             (*frequency as f64 / self.total_updates_analyzed as f64) * 100.0
         } else {
             0.0
@@ -418,7 +430,7 @@ mod tests {
             Some(Int(3)),
             Some(Int(4)),
         ]);
-        
+
         let after = RowData::new_with_cells(vec![
             Some(Int(1)),
             Some(SrcString("world".to_string())),
@@ -427,7 +439,9 @@ mod tests {
         ]);
 
         let mut update = UpdateRowData::new(before, after);
-        let analysis = analyzer.analyze_single_update(&mut update, &table_map).unwrap();
+        let analysis = analyzer
+            .analyze_single_update(&mut update, &table_map)
+            .unwrap();
 
         assert_eq!(analysis.total_columns, 4);
         assert_eq!(analysis.original_change_count, 1);
@@ -441,21 +455,14 @@ mod tests {
         let analyzer = UpdateAnalyzer::with_default_config();
 
         let mut updates = Vec::new();
-        
+
         // Create updates where column 1 changes frequently
         for i in 0..10 {
-            let before = RowData::new_with_cells(vec![
-                Some(Int(1)),
-                Some(Int(i)),
-                Some(Int(3)),
-            ]);
-            
-            let after = RowData::new_with_cells(vec![
-                Some(Int(1)),
-                Some(Int(i + 100)),
-                Some(Int(3)),
-            ]);
-            
+            let before = RowData::new_with_cells(vec![Some(Int(1)), Some(Int(i)), Some(Int(3))]);
+
+            let after =
+                RowData::new_with_cells(vec![Some(Int(1)), Some(Int(i + 100)), Some(Int(3))]);
+
             let update = UpdateRowData::new_with_difference_detection(before, after);
             updates.push(update);
         }
@@ -464,16 +471,16 @@ mod tests {
         assert_eq!(pattern.total_updates_analyzed, 10);
         assert!(pattern.frequently_changed_columns.contains(&1));
         assert_eq!(pattern.get_column_frequency(1), 100.0); // Column 1 changes in all updates
-        assert_eq!(pattern.get_column_frequency(0), 0.0);   // Column 0 never changes
+        assert_eq!(pattern.get_column_frequency(0), 0.0); // Column 0 never changes
     }
 
     #[test]
     fn test_update_analysis_stats() {
         let mut stats = UpdateAnalysisStats::new();
-        
+
         stats.add_analysis(2, 10, true, 1000);
         stats.add_analysis(8, 10, false, 2000);
-        
+
         assert_eq!(stats.total_updates_analyzed, 2);
         assert_eq!(stats.sparse_updates_detected, 1);
         assert_eq!(stats.full_updates_detected, 1);
@@ -494,7 +501,7 @@ mod tests {
             Some(Int(4)),
             Some(Int(5)),
         ]);
-        
+
         let after = RowData::new_with_cells(vec![
             Some(Int(1)),
             Some(Int(20)), // Only this column changes
@@ -504,8 +511,10 @@ mod tests {
         ]);
 
         let mut updates = vec![UpdateRowData::new(before, after)];
-        let incremental_updates = analyzer.optimize_updates_to_incremental(&mut updates, &table_map).unwrap();
-        
+        let incremental_updates = analyzer
+            .optimize_updates_to_incremental(&mut updates, &table_map)
+            .unwrap();
+
         assert_eq!(incremental_updates.len(), 1);
         let incremental = &incremental_updates[0];
         assert_eq!(incremental.changed_count(), 1);

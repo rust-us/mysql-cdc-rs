@@ -32,15 +32,12 @@ pub struct StorageEntry {
 }
 
 impl StorageEntry {
-    pub fn new(index: u64,
-               log_size: u64,
-               checksum: u32,
-               relay_log: RelayLog) -> Self {
+    pub fn new(index: u64, log_size: u64, checksum: u32, relay_log: RelayLog) -> Self {
         Self {
             index,
             log_size,
             checksum,
-            relay_log
+            relay_log,
         }
     }
 }

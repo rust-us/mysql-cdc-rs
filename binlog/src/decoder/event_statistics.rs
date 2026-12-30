@@ -1,8 +1,8 @@
-use std::collections::HashMap;
-use std::sync::{Arc, RwLock, Mutex};
-use std::time::{Duration, Instant, SystemTime};
-use serde::{Serialize, Deserialize};
 use crate::events::binlog_event::BinlogEvent;
+use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
+use std::sync::{Arc, Mutex, RwLock};
+use std::time::{Duration, Instant, SystemTime};
 
 /// Statistics for a specific event type
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -46,16 +46,16 @@ impl EventTypeStats {
     /// Update statistics with a successful parse
     pub fn record_success(&mut self, bytes: u64, parse_time: Duration) {
         let now = SystemTime::now();
-        
+
         if self.count == 0 {
             self.first_seen = now;
         }
-        
+
         self.count += 1;
         self.total_bytes += bytes;
         self.total_parse_time += parse_time;
         self.last_seen = now;
-        
+
         // Update min/max parse times
         if parse_time < self.min_parse_time {
             self.min_parse_time = parse_time;
@@ -63,7 +63,7 @@ impl EventTypeStats {
         if parse_time > self.max_parse_time {
             self.max_parse_time = parse_time;
         }
-        
+
         // Update average
         self.avg_parse_time = self.total_parse_time / self.count as u32;
     }
@@ -201,10 +201,12 @@ impl ParseStats {
 
     /// Get the most common event types
     pub fn top_event_types(&self, limit: usize) -> Vec<(u8, &EventTypeStats)> {
-        let mut types: Vec<_> = self.event_type_stats.iter()
+        let mut types: Vec<_> = self
+            .event_type_stats
+            .iter()
             .map(|(&event_type, stats)| (event_type, stats))
             .collect();
-        
+
         types.sort_by(|a, b| b.1.count.cmp(&a.1.count));
         types.truncate(limit);
         types
@@ -213,14 +215,14 @@ impl ParseStats {
     /// Get event type distribution as percentages
     pub fn event_type_distribution(&self) -> HashMap<u8, f64> {
         let mut distribution = HashMap::new();
-        
+
         if self.total_events > 0 {
             for (&event_type, stats) in &self.event_type_stats {
                 let percentage = (stats.count as f64 / self.total_events as f64) * 100.0;
                 distribution.insert(event_type, percentage);
             }
         }
-        
+
         distribution
     }
 
@@ -232,7 +234,10 @@ impl ParseStats {
             events_processed: self.total_events,
             bytes_processed: self.total_bytes,
             errors_encountered: self.total_errors,
-            elapsed_time: self.last_update.duration_since(self.start_time).unwrap_or(Duration::ZERO),
+            elapsed_time: self
+                .last_update
+                .duration_since(self.start_time)
+                .unwrap_or(Duration::ZERO),
             events_per_second: self.overall_events_per_second(),
             bytes_per_second: self.overall_bytes_per_second(),
         }
@@ -283,7 +288,10 @@ impl EventStatsCollector {
     /// Record a successful event parse
     pub fn record_event_success(&self, event: &BinlogEvent, position: u64) {
         let parse_time = if let Ok(mut timers) = self.active_timers.lock() {
-            timers.remove(&position).map(|start| start.elapsed()).unwrap_or(Duration::ZERO)
+            timers
+                .remove(&position)
+                .map(|start| start.elapsed())
+                .unwrap_or(Duration::ZERO)
         } else {
             Duration::ZERO
         };
@@ -300,7 +308,10 @@ impl EventStatsCollector {
             stats.current_position = position;
 
             // Update event type specific stats
-            let type_stats = stats.event_type_stats.entry(event_type).or_insert_with(EventTypeStats::new);
+            let type_stats = stats
+                .event_type_stats
+                .entry(event_type)
+                .or_insert_with(EventTypeStats::new);
             type_stats.record_success(event_size, parse_time);
         }
     }
@@ -318,7 +329,10 @@ impl EventStatsCollector {
             stats.current_position = position;
 
             // Update event type specific stats
-            let type_stats = stats.event_type_stats.entry(event_type).or_insert_with(EventTypeStats::new);
+            let type_stats = stats
+                .event_type_stats
+                .entry(event_type)
+                .or_insert_with(EventTypeStats::new);
             type_stats.record_error();
         }
     }
@@ -373,36 +387,50 @@ impl EventStatsCollector {
     pub fn get_summary_report(&self) -> String {
         let stats = self.get_stats();
         let progress = stats.get_progress_info();
-        
+
         let mut report = String::new();
         report.push_str("=== Binlog Parser Statistics ===\n");
         report.push_str(&format!("Total Events: {}\n", stats.total_events));
-        report.push_str(&format!("Total Bytes: {} ({:.2} MB)\n", 
-            stats.total_bytes, 
-            stats.total_bytes as f64 / 1024.0 / 1024.0));
+        report.push_str(&format!(
+            "Total Bytes: {} ({:.2} MB)\n",
+            stats.total_bytes,
+            stats.total_bytes as f64 / 1024.0 / 1024.0
+        ));
         report.push_str(&format!("Total Errors: {}\n", stats.total_errors));
-        report.push_str(&format!("Success Rate: {:.2}%\n", stats.overall_success_rate()));
+        report.push_str(&format!(
+            "Success Rate: {:.2}%\n",
+            stats.overall_success_rate()
+        ));
         report.push_str(&format!("Events/sec: {:.2}\n", progress.events_per_second));
-        report.push_str(&format!("Bytes/sec: {:.2} ({:.2} MB/s)\n", 
+        report.push_str(&format!(
+            "Bytes/sec: {:.2} ({:.2} MB/s)\n",
             progress.bytes_per_second,
-            progress.bytes_per_second / 1024.0 / 1024.0));
-        report.push_str(&format!("Average Parse Time: {:?}\n", stats.average_parse_time()));
-        
+            progress.bytes_per_second / 1024.0 / 1024.0
+        ));
+        report.push_str(&format!(
+            "Average Parse Time: {:?}\n",
+            stats.average_parse_time()
+        ));
+
         if let Some(ref filename) = progress.current_file {
             report.push_str(&format!("Current File: {}\n", filename));
         }
-        report.push_str(&format!("Current Position: {}\n", progress.current_position));
-        
+        report.push_str(&format!(
+            "Current Position: {}\n",
+            progress.current_position
+        ));
+
         report.push_str("\n=== Top Event Types ===\n");
         for (event_type, type_stats) in stats.top_event_types(10) {
-            report.push_str(&format!("Type 0x{:02x}: {} events ({:.1}%), {:.2}ms avg\n",
+            report.push_str(&format!(
+                "Type 0x{:02x}: {} events ({:.1}%), {:.2}ms avg\n",
                 event_type,
                 type_stats.count,
                 (type_stats.count as f64 / stats.total_events as f64) * 100.0,
                 type_stats.avg_parse_time.as_secs_f64() * 1000.0
             ));
         }
-        
+
         report
     }
 }
@@ -431,17 +459,17 @@ mod tests {
     #[test]
     fn test_event_type_stats() {
         let mut stats = EventTypeStats::new();
-        
+
         // Record some successful parses
         stats.record_success(100, Duration::from_millis(10));
         stats.record_success(200, Duration::from_millis(20));
         stats.record_success(150, Duration::from_millis(15));
-        
+
         assert_eq!(stats.count, 3);
         assert_eq!(stats.total_bytes, 450);
         assert_eq!(stats.min_parse_time, Duration::from_millis(10));
         assert_eq!(stats.max_parse_time, Duration::from_millis(20));
-        
+
         // Record an error
         stats.record_error();
         assert_eq!(stats.error_count, 1);
@@ -451,15 +479,15 @@ mod tests {
     #[test]
     fn test_stats_collector() {
         let collector = EventStatsCollector::new();
-        
+
         // Simulate parsing some events
         collector.start_event_timer(100);
         thread::sleep(Duration::from_millis(1));
-        
+
         // Create a mock event for testing
         let mock_event = BinlogEvent::IgnorableLogEvent;
         collector.record_event_success(&mock_event, 100);
-        
+
         let stats = collector.get_stats();
         assert_eq!(stats.total_events, 1);
         assert!(stats.total_parse_time > Duration::ZERO);
@@ -469,7 +497,7 @@ mod tests {
     fn test_progress_info() {
         let collector = EventStatsCollector::new();
         collector.set_current_file("test.binlog".to_string());
-        
+
         let progress = collector.get_progress();
         assert_eq!(progress.current_file, Some("test.binlog".to_string()));
         assert_eq!(progress.events_processed, 0);

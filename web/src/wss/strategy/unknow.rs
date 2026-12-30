@@ -1,11 +1,11 @@
+use crate::web_error::WResult;
+use crate::wss::strategy::WSSStrategy;
 use std::collections::HashMap;
 use std::sync::Arc;
 use tokio::runtime::Runtime;
-use crate::web_error::WResult;
-use crate::wss::strategy::WSSStrategy;
 
 pub struct UnknownStrategyEvent {
-    _inner_data: HashMap<String, String>
+    _inner_data: HashMap<String, String>,
 }
 
 impl WSSStrategy for UnknownStrategyEvent {
@@ -20,8 +20,6 @@ impl WSSStrategy for UnknownStrategyEvent {
 
 impl UnknownStrategyEvent {
     pub fn new(_inner_data: HashMap<String, String>) -> Self {
-        UnknownStrategyEvent {
-            _inner_data
-        }
+        UnknownStrategyEvent { _inner_data }
     }
 }

@@ -55,7 +55,10 @@ impl SegmentEntryPosition {
             .append(false)
             .open(file_path)?;
         return unsafe {
-            Ok(MmapOptions::new().offset(start_offset).len(len).map_mut(&file)?)
+            Ok(MmapOptions::new()
+                .offset(start_offset)
+                .len(len)
+                .map_mut(&file)?)
         };
     }
 
@@ -66,9 +69,7 @@ impl SegmentEntryPosition {
                 self.entry_count += 1;
                 self.position_info[offset] = position;
                 match self.update_file_entry_count() {
-                    Ok(_) => {
-                        Ok(())
-                    }
+                    Ok(_) => Ok(()),
                     Err(e) => {
                         self.entry_count -= 1;
                         self.position_info[offset] = 0;
@@ -78,9 +79,7 @@ impl SegmentEntryPosition {
                     }
                 }
             }
-            Err(e) => {
-                Err(e)
-            }
+            Err(e) => Err(e),
         }
     }
 

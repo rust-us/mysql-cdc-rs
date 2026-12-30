@@ -2,23 +2,23 @@
 #![feature(const_trait_impl)]
 
 pub mod b_type;
-pub mod utils;
 pub mod events;
+pub mod utils;
 // pub mod connection;
 // pub mod cli;
-pub mod decoder;
-pub mod metadata;
-pub mod column;
-pub mod row;
-pub mod factory;
-pub mod dump;
-pub mod relay_log;
 pub mod alias;
-pub mod binlog_server;
 pub mod ast;
+pub mod binlog_server;
+pub mod column;
+pub mod decoder;
+pub mod dump;
 pub mod ext;
+pub mod factory;
+pub mod metadata;
+pub mod relay_log;
+pub mod row;
 
-pub use events::query::{Q_FLAGS2_CODE_VAL, Q_SQL_MODE_CODE_VAL, QueryStatusVar};
+pub use events::query::{QueryStatusVar, Q_FLAGS2_CODE_VAL, Q_SQL_MODE_CODE_VAL};
 
 pub use row::rows::{ExtraData, ExtraDataFormat, Flags, Payload};
 
@@ -32,4 +32,3 @@ mod test {
         println!("binlog lib test:{}", 0x21);
     }
 }
-

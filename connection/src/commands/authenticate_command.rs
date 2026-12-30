@@ -1,11 +1,11 @@
-use std::io;
-use std::io::{Cursor, Write};
-use byteorder::{LittleEndian, WriteBytesExt};
 use crate::bytes::{encrypt_password, write_null_term_string};
 use crate::conn::connection_options::ConnectionOptions;
 use crate::declar::auth_plugin_names::AuthPlugin;
 use crate::declar::capability_flags;
 use crate::packet::handshake_packet::HandshakePacket;
+use byteorder::{LittleEndian, WriteBytesExt};
+use std::io;
+use std::io::{Cursor, Write};
 
 pub struct AuthenticateCommand {
     pub client_capabilities: u32,

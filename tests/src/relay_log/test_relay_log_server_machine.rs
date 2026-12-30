@@ -9,17 +9,11 @@ use relay_log::relay_log_server_machine::RelayLogServerMachine;
 pub async fn test_relay_log_server_machine() {
     TracingFactory::init_log(true);
 
-    let h1 = tokio::task::spawn_blocking(|| {
-        add_task("1")
-    });
+    let h1 = tokio::task::spawn_blocking(|| add_task("1"));
 
-    let h2 = tokio::task::spawn_blocking(|| {
-        add_task("2")
-    });
+    let h2 = tokio::task::spawn_blocking(|| add_task("2"));
 
-    let h3 = tokio::task::spawn_blocking(|| {
-        add_task("3")
-    });
+    let h3 = tokio::task::spawn_blocking(|| add_task("3"));
 
     let _ = join!(h1, h2, h3);
 
@@ -34,5 +28,7 @@ fn add_task(id: &str) {
         dst_db_name: "".to_string(),
         dst_table_name: "".to_string(),
     };
-    RelayLogServerMachine::get_instance().add_task(task).unwrap();
+    RelayLogServerMachine::get_instance()
+        .add_task(task)
+        .unwrap();
 }

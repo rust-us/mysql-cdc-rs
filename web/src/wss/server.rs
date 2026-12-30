@@ -1,16 +1,16 @@
+use actix::Message;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
-use actix::Message;
 
-use actix::prelude::*;
-use actix_http::ws::{CloseCode, CloseReason};
-use actix_web_actors::ws;
-use tokio::runtime::Runtime;
-use crate::web_error::{WebError, WResult};
+use crate::web_error::{WResult, WebError};
 use crate::wss::event::WSEvent;
 use crate::wss::session_manager::SessionManager;
 use crate::wss::strategy::factory::WSSFactory;
 use crate::wss::wss_action_type::ActionType;
+use actix::prelude::*;
+use actix_http::ws::{CloseCode, CloseReason};
+use actix_web_actors::ws;
+use tokio::runtime::Runtime;
 
 /// How often heartbeat pings are sent
 const HEARTBEAT_INTERVAL: Duration = Duration::from_secs(5);
@@ -26,7 +26,7 @@ pub struct MyWebSocket {
     hb: Instant,
 
     fatory: Option<Arc<WSSFactory>>,
-    
+
     session_id: Option<String>,
 
     /// 一个 `current_thread` 模式的 `tokio` 运行时，
@@ -67,12 +67,8 @@ impl StreamHandler<Result<ws::Message, ws::ProtocolError>> for MyWebSocket {
                         let result_msg = self.exec_action(&event);
 
                         let msg = match result_msg {
-                            Ok(m) => {
-                                m
-                            }
-                            Err(err) => {
-                                Some(err.to_string())
-                            }
+                            Ok(m) => m,
+                            Err(err) => Some(err.to_string()),
                         };
 
                         match msg {
@@ -86,12 +82,10 @@ impl StreamHandler<Result<ws::Message, ws::ProtocolError>> for MyWebSocket {
                         let msg = format!("Cause : {}", err.to_string());
                         println!("{}", &msg);
 
-                        self.ctx_close(ctx, Some(
-                            CloseReason::from((CloseCode::Abnormal, msg))
-                        ));
+                        self.ctx_close(ctx, Some(CloseReason::from((CloseCode::Abnormal, msg))));
                     }
                 }
-            },
+            }
             // Binary message.
             Ok(ws::Message::Binary(bin)) => ctx.binary(bin),
             // Close message with optional reason.
@@ -104,7 +98,7 @@ impl StreamHandler<Result<ws::Message, ws::ProtocolError>> for MyWebSocket {
                 }
 
                 self.ctx_close(ctx, reason);
-            },
+            }
             _ => (),
             // _ =>  self.ctx_close(ctx, None);,
         }
@@ -151,16 +145,12 @@ impl MyWebSocket {
 
     fn do_send(&self, msg: &str) -> WResult<bool> {
         return match self.session_id.as_ref() {
-            None => {
-                Ok(false)
-            }
+            None => Ok(false),
             Some(cid) => {
                 let context = SessionManager::ws_get(cid);
 
                 match context {
-                    None => {
-                        Ok(false)
-                    }
+                    None => Ok(false),
                     Some(ws_context) => {
                         ws_context.do_send(msg);
 
@@ -168,7 +158,7 @@ impl MyWebSocket {
                     }
                 }
             }
-        }
+        };
     }
 
     /// helper method that sends ping to client every 5 seconds (HEARTBEAT_INTERVAL).
@@ -217,7 +207,11 @@ impl MyWebSocket {
         }
 
         if self.is_ready() {
-            return self.fatory.as_ref().unwrap().strategy_action(self.rt.clone(), action, e.get_body());
+            return self.fatory.as_ref().unwrap().strategy_action(
+                self.rt.clone(),
+                action,
+                e.get_body(),
+            );
         }
         return Err(WebError::Value("Server is not ready".to_string()));
     }

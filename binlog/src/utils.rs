@@ -1,17 +1,16 @@
 #![allow(dead_code)]
 
-use std::io;
-use std::io::{BufRead, Cursor, Read};
+use crate::NULL_TERMINATOR;
 use byteorder::{LittleEndian, ReadBytesExt};
+use common::err::decode_error::ReError;
 use nom::{
     bytes::complete::{take, take_till},
     combinator::map,
     number::complete::{le_u16, le_u32, le_u64, le_u8},
     IResult,
 };
-use common::err::decode_error::ReError;
-use crate::NULL_TERMINATOR;
-
+use std::io;
+use std::io::{BufRead, Cursor, Read};
 
 /// extract n(n <= len(input)) bytes string
 /// 实现思路：
@@ -76,15 +75,19 @@ pub fn read_len_enc_num(cursor: &mut Cursor<&[u8]>) -> Result<(usize, u64), ReEr
     // 0 -- 250
     if first_byte < 0xFB {
         Ok((1, first_byte as u64))
-    } else if first_byte == 0xFB {  // 251
+    } else if first_byte == 0xFB {
+        // 251
         Err(ReError::String(
             "Length encoded integer cannot be NULL.".to_string(),
         ))
-    } else if first_byte == 0xFC { // 252
+    } else if first_byte == 0xFC {
+        // 252
         Ok((3, cursor.read_u16::<LittleEndian>()? as u64))
-    } else if first_byte == 0xFD { // 253
+    } else if first_byte == 0xFD {
+        // 253
         Ok((4, cursor.read_u24::<LittleEndian>()? as u64))
-    } else if first_byte == 0xFE { // 254
+    } else if first_byte == 0xFE {
+        // 254
         Ok((9, cursor.read_u64::<LittleEndian>()? as u64))
     } else {
         let value = format!("Unexpected length-encoded integer: {}", first_byte).to_string();
@@ -107,20 +110,26 @@ pub fn read_string(cursor: &mut Cursor<&[u8]>, size: usize) -> Result<String, Re
 /// 读取变长string，允许null值出现
 ///
 /// ref: https://dev.mysql.com/doc/internals/en/string.html#packet-Protocol::LengthEncodedString
-pub fn read_len_enc_str_with_cursor_allow_null(cursor: &mut Cursor<&[u8]>) -> Result<Option<String>, ReError> {
+pub fn read_len_enc_str_with_cursor_allow_null(
+    cursor: &mut Cursor<&[u8]>,
+) -> Result<Option<String>, ReError> {
     let first_byte = cursor.read_u8()?;
 
     let length: u64;
     // 0 -- 250
     if first_byte < 0xFB {
         length = first_byte as u64;
-    } else if first_byte == 0xFB {  // 251
+    } else if first_byte == 0xFB {
+        // 251
         return Ok(None);
-    } else if first_byte == 0xFC { // 252
+    } else if first_byte == 0xFC {
+        // 252
         length = cursor.read_u16::<LittleEndian>()? as u64
-    } else if first_byte == 0xFD { // 253
+    } else if first_byte == 0xFD {
+        // 253
         length = cursor.read_u24::<LittleEndian>()? as u64
-    } else if first_byte == 0xFE { // 254
+    } else if first_byte == 0xFE {
+        // 254
         length = cursor.read_u64::<LittleEndian>()?
     } else {
         let value = format!("Unexpected length-encoded integer: {}", first_byte).to_string();
@@ -178,8 +187,10 @@ pub fn read_fixed_len_string_with_cursor(cursor: &mut Cursor<&[u8]>) -> Result<S
 }
 
 /// Reads bitmap in little-endian bytes order
-pub fn read_bitmap_little_endian_bits(cursor: &mut Cursor<&[u8]>, bits_number: usize)
-                                 -> Result<Vec<u8>, io::Error> {
+pub fn read_bitmap_little_endian_bits(
+    cursor: &mut Cursor<&[u8]>,
+    bits_number: usize,
+) -> Result<Vec<u8>, io::Error> {
     let mut result = vec![0; bits_number];
 
     let bytes_number = (bits_number + 7) / 8;
@@ -203,7 +214,10 @@ pub fn read_bitmap_little_endian_bits(cursor: &mut Cursor<&[u8]>, bits_number: u
     Ok(result)
 }
 
-pub fn read_bitmap_little_endian(cursor: &mut Cursor<&[u8]>, bits_number: usize) -> Result<Vec<bool>, io::Error> {
+pub fn read_bitmap_little_endian(
+    cursor: &mut Cursor<&[u8]>,
+    bits_number: usize,
+) -> Result<Vec<bool>, io::Error> {
     let mut result = vec![false; bits_number];
 
     let bytes_number = (bits_number + 7) / 8;
@@ -288,7 +302,10 @@ fn read_i24_le(cursor: &mut Cursor<&[u8]>) -> Result<i32, ReError> {
 
 fn read_uint_le(cursor: &mut Cursor<&[u8]>, nbytes: usize) -> Result<u64, ReError> {
     if nbytes == 0 || nbytes > 8 {
-        return Err(ReError::String(format!("Invalid byte count for uint: {}", nbytes)));
+        return Err(ReError::String(format!(
+            "Invalid byte count for uint: {}",
+            nbytes
+        )));
     }
     let mut buf = [0u8; 8];
     std::io::Read::read_exact(cursor, &mut buf[..nbytes])?;
@@ -297,12 +314,15 @@ fn read_uint_le(cursor: &mut Cursor<&[u8]>, nbytes: usize) -> Result<u64, ReErro
 
 fn read_uint_be(cursor: &mut Cursor<&[u8]>, nbytes: usize) -> Result<u64, ReError> {
     if nbytes == 0 || nbytes > 8 {
-        return Err(ReError::String(format!("Invalid byte count for uint: {}", nbytes)));
+        return Err(ReError::String(format!(
+            "Invalid byte count for uint: {}",
+            nbytes
+        )));
     }
     let mut buf = [0u8; 8];
     std::io::Read::read_exact(cursor, &mut buf[..nbytes])?;
     let mut be_buf = [0u8; 8];
-    be_buf[8-nbytes..].copy_from_slice(&buf[..nbytes]);
+    be_buf[8 - nbytes..].copy_from_slice(&buf[..nbytes]);
     Ok(u64::from_be_bytes(be_buf))
 }
 

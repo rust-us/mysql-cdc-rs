@@ -1,6 +1,6 @@
-use std::fmt;
-use serde::Serialize;
 use common::err::CResult;
+use serde::Serialize;
+use std::fmt;
 
 /// Represents Uuid with little-endian bytes order unlike big-endian Guid.
 #[derive(Debug, Serialize, PartialEq, Eq, Clone)]

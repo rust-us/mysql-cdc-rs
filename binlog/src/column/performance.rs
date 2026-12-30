@@ -1,7 +1,7 @@
+use crate::column::column_value_unified::ColumnValue;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
-use crate::column::column_value_unified::ColumnValue;
 
 /// Performance optimization system for column parsing
 pub struct ColumnParsingPerformanceOptimizer {
@@ -34,7 +34,7 @@ impl Default for PerformanceConfig {
             max_cache_size: 10000,
             enable_monitoring: true,
             enable_type_optimizations: true,
-            cache_ttl_seconds: 300, // 5 minutes
+            cache_ttl_seconds: 300,       // 5 minutes
             min_cache_parse_time_us: 100, // 100 microseconds
         }
     }
@@ -103,7 +103,12 @@ impl ColumnParsingPerformanceOptimizer {
     }
 
     /// Attempt to get a cached result
-    pub fn get_cached_result(&self, column_type: u8, metadata: u16, data: &[u8]) -> Option<ColumnValue> {
+    pub fn get_cached_result(
+        &self,
+        column_type: u8,
+        metadata: u16,
+        data: &[u8],
+    ) -> Option<ColumnValue> {
         if !self.config.enable_caching {
             return None;
         }
@@ -122,17 +127,17 @@ impl ColumnParsingPerformanceOptimizer {
             if entry.created_at.elapsed().as_secs() <= self.config.cache_ttl_seconds {
                 entry.access_count += 1;
                 entry.last_accessed = Instant::now();
-                
+
                 stats.cache_hits += 1;
                 stats.total_parses += 1;
-                
+
                 // Update type stats
                 let cache_hits = stats.cache_hits;
                 let total_parses = stats.total_parses;
                 let type_stats = stats.type_stats.entry(column_type).or_default();
                 type_stats.parse_count += 1;
                 type_stats.cache_hit_rate = cache_hits as f64 / total_parses as f64;
-                
+
                 return Some(entry.value.clone());
             } else {
                 // Entry expired, remove it
@@ -145,13 +150,20 @@ impl ColumnParsingPerformanceOptimizer {
     }
 
     /// Cache a parsing result
-    pub fn cache_result(&self, column_type: u8, metadata: u16, data: &[u8], value: ColumnValue, parse_time: Duration) {
+    pub fn cache_result(
+        &self,
+        column_type: u8,
+        metadata: u16,
+        data: &[u8],
+        value: ColumnValue,
+        parse_time: Duration,
+    ) {
         if !self.config.enable_caching {
             return;
         }
 
         let parse_time_us = parse_time.as_micros() as u64;
-        
+
         // Only cache if parse time exceeds threshold
         if parse_time_us < self.config.min_cache_parse_time_us {
             return;
@@ -184,7 +196,7 @@ impl ColumnParsingPerformanceOptimizer {
 
         if let Ok(mut stats) = self.stats.lock() {
             let parse_time_ns = parse_time.as_nanos() as u64;
-            
+
             stats.total_parses += 1;
             stats.total_parse_time_ns += parse_time_ns;
             stats.avg_parse_time_ns = stats.total_parse_time_ns / stats.total_parses;
@@ -194,7 +206,7 @@ impl ColumnParsingPerformanceOptimizer {
             type_stats.parse_count += 1;
             type_stats.total_time_ns += parse_time_ns;
             type_stats.avg_time_ns = type_stats.total_time_ns / type_stats.parse_count;
-            
+
             if type_stats.min_time_ns == 0 || parse_time_ns < type_stats.min_time_ns {
                 type_stats.min_time_ns = parse_time_ns;
             }
@@ -232,8 +244,11 @@ impl ColumnParsingPerformanceOptimizer {
         Some(CacheStats {
             size: cache.entries.len(),
             max_size: self.config.max_cache_size,
-            hit_rate: if cache.entries.is_empty() { 0.0 } else {
-                cache.entries.values().map(|e| e.access_count).sum::<u64>() as f64 / cache.entries.len() as f64
+            hit_rate: if cache.entries.is_empty() {
+                0.0
+            } else {
+                cache.entries.values().map(|e| e.access_count).sum::<u64>() as f64
+                    / cache.entries.len() as f64
             },
         })
     }
@@ -249,7 +264,7 @@ impl ColumnParsingPerformanceOptimizer {
     fn hash_data(&self, data: &[u8]) -> u64 {
         use std::collections::hash_map::DefaultHasher;
         use std::hash::{Hash, Hasher};
-        
+
         let mut hasher = DefaultHasher::new();
         data.hash(&mut hasher);
         hasher.finish()
@@ -303,7 +318,7 @@ impl ParseCache {
     fn evict_lru(&mut self) {
         // Remove oldest entries until we're under the limit
         let target_size = (self.config.max_cache_size as f64 * 0.8) as usize; // Remove 20% when full
-        
+
         while self.entries.len() > target_size && !self.access_order.is_empty() {
             if let Some(oldest_key) = self.access_order.first().cloned() {
                 self.remove(&oldest_key);
@@ -356,7 +371,8 @@ impl TypeOptimizations {
                 expected_parse_time_ns: 500,
             },
             // Complex types
-            245 | 255 => OptimizationHints { // JSON, GEOMETRY
+            245 | 255 => OptimizationHints {
+                // JSON, GEOMETRY
                 prefer_inline: false,
                 cacheable: true,
                 use_simd: false,
@@ -490,7 +506,13 @@ mod tests {
         assert!(optimizer.get_cached_result(15, 100, test_data).is_none());
 
         // Cache the result
-        optimizer.cache_result(15, 100, test_data, test_value.clone(), Duration::from_micros(200));
+        optimizer.cache_result(
+            15,
+            100,
+            test_data,
+            test_value.clone(),
+            Duration::from_micros(200),
+        );
 
         // Second access should be a cache hit
         let cached = optimizer.get_cached_result(15, 100, test_data);
@@ -520,10 +542,10 @@ mod tests {
     #[test]
     fn test_performance_monitor() {
         let mut monitor = PerformanceMonitor::new();
-        
+
         std::thread::sleep(Duration::from_millis(1));
         monitor.checkpoint("step1");
-        
+
         std::thread::sleep(Duration::from_millis(1));
         monitor.checkpoint("step2");
 

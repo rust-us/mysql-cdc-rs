@@ -9,11 +9,11 @@ use byteorder::{LittleEndian, ReadBytesExt, WriteBytesExt};
 use checksum::crc32::Crc32;
 use tracing::{error, warn};
 
-use common::err::CResult;
 use common::err::decode_error::ReError;
+use common::err::CResult;
 
-use crate::codec::binary_codec::{BinaryCodec, CodecStyle};
 use crate::codec::binary_codec::CodecStyle::LittleVar;
+use crate::codec::binary_codec::{BinaryCodec, CodecStyle};
 use crate::codec::codec::Codec;
 use crate::relay_log::RelayLog;
 use crate::storage::file_system::FileSystem;
@@ -71,37 +71,51 @@ pub(crate) enum SegmentStatus {
 impl SegmentStatus {
     pub fn name(&self) -> String {
         match self {
-            WriteRead(_) => {
-                String::from("WriteRead")
-            }
-            ReadOnly => {
-                String::from("ReadOnly")
-            }
+            WriteRead(_) => String::from("WriteRead"),
+            ReadOnly => String::from("ReadOnly"),
         }
     }
 }
 
 impl Segment {
     /// 新建一个segment
-    pub fn new(segment_dir_path: &str,
-               id: u32,
-               first_index: u64,
-               max_segment_size: u64,
-               max_entries: u32) -> CResult<Self> {
+    pub fn new(
+        segment_dir_path: &str,
+        id: u32,
+        first_index: u64,
+        max_segment_size: u64,
+        max_entries: u32,
+    ) -> CResult<Self> {
         // rlog-{version}-{id}-{index}.log
-        let segment_file_name = format!("{}-{}-{}-{}.log", SEGMENT_FILE_PRE, VERSION, id, first_index);
+        let segment_file_name = format!(
+            "{}-{}-{}-{}.log",
+            SEGMENT_FILE_PRE, VERSION, id, first_index
+        );
         // /x/x/x/x/rlog-{version}-{id}-{index}.log
         let segment_file_path = PathBuf::from(segment_dir_path).join(&segment_file_name);
         if !segment_file_path.exists() {
             File::create_new(segment_file_path.as_path())?;
         }
-        let segment_file_path_str = segment_file_path.to_str().ok_or(ReError::String("segment file not exists.".to_string()))?;
-        let header = SegmentHeader::new(segment_file_path_str, id, first_index, max_segment_size, max_entries)?;
+        let segment_file_path_str = segment_file_path
+            .to_str()
+            .ok_or(ReError::String("segment file not exists.".to_string()))?;
+        let header = SegmentHeader::new(
+            segment_file_path_str,
+            id,
+            first_index,
+            max_segment_size,
+            max_entries,
+        )?;
         let entry_position = SegmentEntryPosition::new(segment_file_path_str, max_entries)?;
         let init_segment_size = SEGMENT_HEADER_SIZE_BYTES as u64 + (4 + max_entries as u64 * 8);
-        let segment_file = SegmentFile::new(segment_file_path_str.to_string(), segment_file_name, init_segment_size);
+        let segment_file = SegmentFile::new(
+            segment_file_path_str.to_string(),
+            segment_file_name,
+            init_segment_size,
+        );
 
-        let reader = BufReader::with_capacity(FILE_READ_BUFFER_SIZE, File::open(segment_file_path_str)?);
+        let reader =
+            BufReader::with_capacity(FILE_READ_BUFFER_SIZE, File::open(segment_file_path_str)?);
         Ok(Self {
             segment_file,
             header,
@@ -120,7 +134,8 @@ impl Segment {
 
         let start_offset = SEGMENT_HEADER_SIZE_BYTES as u64;
         let bytes_size = 4 + (*header.max_entries()) * 8;
-        let entry_position = SegmentEntryPosition::from_file(file_path, start_offset, bytes_size as usize)?;
+        let entry_position =
+            SegmentEntryPosition::from_file(file_path, start_offset, bytes_size as usize)?;
 
         let reader = BufReader::with_capacity(FILE_READ_BUFFER_SIZE, File::open(file_path)?);
         Ok(Self {
@@ -231,7 +246,9 @@ impl Segment {
         match &mut self.status {
             WriteRead(w) => {
                 // log serialize
-                let log_bytes = self.codec.binary_serialize(&self.codec_style, entry.relay_log())?;
+                let log_bytes = self
+                    .codec
+                    .binary_serialize(&self.codec_style, entry.relay_log())?;
 
                 let start_position = self.segment_file.size();
                 let mut entry_size = 0;
@@ -261,15 +278,14 @@ impl Segment {
                     self.entry_position.add_position(0, start_position)?;
                 } else {
                     let offset = index - self.first_index();
-                    self.entry_position.add_position(offset as usize, start_position)?;
+                    self.entry_position
+                        .add_position(offset as usize, start_position)?;
                 }
 
                 self.segment_file.add_entry_size(entry_size);
                 Ok(())
             }
-            ReadOnly => {
-                Err(ReError::String("segment read only.".to_string()))
-            }
+            ReadOnly => Err(ReError::String("segment read only.".to_string())),
         }
     }
 
@@ -279,10 +295,14 @@ impl Segment {
             return Err(ReError::String("segment is empty.".to_string()));
         }
         if index < self.first_index() {
-            return Err(ReError::String("index less than segment first index.".to_string()));
+            return Err(ReError::String(
+                "index less than segment first index.".to_string(),
+            ));
         }
         if index > self.last_index() {
-            return Err(ReError::String("index greater than segment last index.".to_string()));
+            return Err(ReError::String(
+                "index greater than segment last index.".to_string(),
+            ));
         }
 
         let offset = index - self.first_index();
@@ -308,19 +328,17 @@ impl Segment {
             return Err(ReError::Error("log checksum err.".to_string()));
         }
 
-        let relay_log = self.codec.binary_deserialize::<RelayLog>(&self.codec_style, &log_bytes)?;
+        let relay_log = self
+            .codec
+            .binary_deserialize::<RelayLog>(&self.codec_style, &log_bytes)?;
         Ok(StorageEntry::new(idx, log_size, checksum, relay_log))
     }
 
     /// 是否可写
     pub fn is_writable(&self) -> bool {
         match self.status {
-            WriteRead(_) => {
-                true
-            }
-            ReadOnly => {
-                false
-            }
+            WriteRead(_) => true,
+            ReadOnly => false,
         }
     }
 

@@ -321,11 +321,11 @@ mod test {
         assert_eq!(st, 12u8);
 
         let sp = SrcColumnType::Int24;
-        let sp_val:u8 = sp.into();
+        let sp_val: u8 = sp.into();
         assert_eq!(sp_val, 9u8);
 
         let code = SrcColumnType::Short;
-        let code_val:u8 = code.into();
+        let code_val: u8 = code.into();
         assert_eq!(u8::from(code), 2);
         assert_eq!(code_val, 2);
     }

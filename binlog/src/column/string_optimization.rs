@@ -1,6 +1,6 @@
+use common::err::decode_error::ReError;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
-use common::err::decode_error::ReError;
 
 /// String interning and optimization utilities for memory-efficient string handling
 pub struct StringOptimizer {
@@ -58,10 +58,10 @@ impl StringOptimizer {
         self.stats.total_strings_processed += 1;
 
         // Check if string should be interned
-        if self.config.enable_interning 
-            && input.len() >= self.config.min_intern_length 
-            && self.stats.intern_pool_size < self.config.max_intern_pool_size {
-            
+        if self.config.enable_interning
+            && input.len() >= self.config.min_intern_length
+            && self.stats.intern_pool_size < self.config.max_intern_pool_size
+        {
             if let Ok(interned) = self.try_intern_string(&input) {
                 self.stats.strings_interned += 1;
                 return Ok(OptimizedString::Interned(interned));
@@ -84,7 +84,9 @@ impl StringOptimizer {
 
     /// Try to intern a string
     fn try_intern_string(&mut self, input: &str) -> Result<Arc<str>, ReError> {
-        let mut pool = self.intern_pool.lock()
+        let mut pool = self
+            .intern_pool
+            .lock()
             .map_err(|e| ReError::String(format!("Failed to lock intern pool: {}", e)))?;
 
         if let Some(existing) = pool.get(input) {
@@ -108,7 +110,7 @@ impl StringOptimizer {
         // Simple compression using run-length encoding for demonstration
         // In practice, you might use a proper compression library like flate2
         let compressed = self.simple_compress(input.as_bytes());
-        
+
         if compressed.len() < input.len() {
             Ok(CompressedString {
                 data: compressed,
@@ -150,15 +152,17 @@ impl StringOptimizer {
     /// Decompress run-length encoded data
     fn simple_decompress(&self, data: &[u8]) -> Result<Vec<u8>, ReError> {
         if data.len() % 2 != 0 {
-            return Err(ReError::String("Invalid compressed data length".to_string()));
+            return Err(ReError::String(
+                "Invalid compressed data length".to_string(),
+            ));
         }
 
         let mut decompressed = Vec::new();
-        
+
         for chunk in data.chunks(2) {
             let count = chunk[0];
             let byte = chunk[1];
-            
+
             for _ in 0..count {
                 decompressed.push(byte);
             }
@@ -174,7 +178,9 @@ impl StringOptimizer {
 
     /// Clear the intern pool
     pub fn clear_intern_pool(&mut self) -> Result<(), ReError> {
-        let mut pool = self.intern_pool.lock()
+        let mut pool = self
+            .intern_pool
+            .lock()
             .map_err(|e| ReError::String(format!("Failed to lock intern pool: {}", e)))?;
         pool.clear();
         self.stats.intern_pool_size = 0;
@@ -323,7 +329,7 @@ impl StringUtils {
 
         let max_len = std::cmp::max(len_a, len_b);
         let distance = levenshtein_distance(a, b);
-        
+
         1.0 - (distance as f64 / max_len as f64)
     }
 }
@@ -355,13 +361,17 @@ fn levenshtein_distance(a: &str, b: &str) -> usize {
     // Fill the matrix
     for i in 1..=len_a {
         for j in 1..=len_b {
-            let cost = if a_chars[i - 1] == b_chars[j - 1] { 0 } else { 1 };
+            let cost = if a_chars[i - 1] == b_chars[j - 1] {
+                0
+            } else {
+                1
+            };
             matrix[i][j] = std::cmp::min(
                 std::cmp::min(
-                    matrix[i - 1][j] + 1,      // deletion
-                    matrix[i][j - 1] + 1,      // insertion
+                    matrix[i - 1][j] + 1, // deletion
+                    matrix[i][j - 1] + 1, // insertion
                 ),
-                matrix[i - 1][j - 1] + cost,   // substitution
+                matrix[i - 1][j - 1] + cost, // substitution
             );
         }
     }
@@ -376,10 +386,10 @@ mod tests {
     #[test]
     fn test_string_optimizer_interning() {
         let mut optimizer = StringOptimizer::new(StringOptimizerConfig::default());
-        
+
         let test_string = "Hello, World!".to_string();
         let optimized = optimizer.optimize_string(test_string.clone()).unwrap();
-        
+
         match optimized {
             OptimizedString::Interned(_) => {
                 assert_eq!(optimizer.get_stats().strings_interned, 1);
@@ -393,13 +403,13 @@ mod tests {
         let mut config = StringOptimizerConfig::default();
         config.enable_compression = true;
         config.min_compression_length = 10;
-        
+
         let mut optimizer = StringOptimizer::new(config);
-        
+
         // String with repeated characters should compress well
         let test_string = "aaaaaaaaaaaabbbbbbbbbbbb".to_string();
         let optimized = optimizer.optimize_string(test_string.clone()).unwrap();
-        
+
         match optimized {
             OptimizedString::Compressed(compressed) => {
                 assert!(compressed.compression_ratio() < 1.0);
@@ -415,10 +425,10 @@ mod tests {
     fn test_string_utils() {
         assert!(StringUtils::should_intern("Hello, World!", 5, true));
         assert!(!StringUtils::should_intern("Hi", 5, false));
-        
+
         assert!(StringUtils::should_compress("aaaaaaaaaaaabbbbbbbbbbbb", 10));
         assert!(!StringUtils::should_compress("abcdefghijk", 10));
-        
+
         assert_eq!(StringUtils::string_similarity("hello", "hello"), 1.0);
         assert!(StringUtils::string_similarity("hello", "hallo") > 0.5);
     }

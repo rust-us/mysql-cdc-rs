@@ -37,8 +37,8 @@
 use std::io::Read;
 use std::ops::Range;
 
-use common::err::CResult;
 use common::err::decode_error::ReError;
+use common::err::CResult;
 
 /// binlog 事件 common header 长度(mysql 8.0)
 pub const EVENT_HEADER_LEN: usize = 19;
@@ -120,7 +120,10 @@ fn read_lenenc(buf: &[u8]) -> CResult<(u64, usize)> {
         }
         0xFD => {
             let b = need(4)?;
-            Ok(((b[0] as u64) | ((b[1] as u64) << 8) | ((b[2] as u64) << 16), 4))
+            Ok((
+                (b[0] as u64) | ((b[1] as u64) << 8) | ((b[2] as u64) << 16),
+                4,
+            ))
         }
         0xFE => {
             let b = need(9)?;
@@ -151,7 +154,10 @@ pub fn parse_payload_header(body: &[u8]) -> CResult<PayloadHeader> {
         }
 
         let length = *body.get(offset).ok_or_else(|| {
-            ReError::String(format!("truncated transaction payload header at offset {}", offset))
+            ReError::String(format!(
+                "truncated transaction payload header at offset {}",
+                offset
+            ))
         })? as usize;
         offset += 1;
 
@@ -170,9 +176,9 @@ pub fn parse_payload_header(body: &[u8]) -> CResult<PayloadHeader> {
                 payload_size = Some(size);
             }
             TAG_COMPRESSION_TYPE => {
-                let first = *value.first().ok_or_else(|| {
-                    ReError::String("empty compression type field".to_string())
-                })?;
+                let first = *value
+                    .first()
+                    .ok_or_else(|| ReError::String("empty compression type field".to_string()))?;
                 compression_type = CompressionType::from_byte(first)?;
             }
             TAG_UNCOMPRESSED_SIZE => {

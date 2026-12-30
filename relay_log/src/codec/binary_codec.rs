@@ -3,8 +3,8 @@ use std::fmt::{Debug, Formatter};
 use bincode::{DefaultOptions, Options};
 use tracing::error;
 
-use common::err::CResult;
 use common::err::decode_error::ReError;
+use common::err::CResult;
 
 use crate::codec::codec::Codec;
 
@@ -25,7 +25,10 @@ pub enum CodecStyle {
 }
 
 impl Codec for BinaryCodec {
-    fn new() -> Self where Self: Sized {
+    fn new() -> Self
+    where
+        Self: Sized,
+    {
         BinaryCodec {
             serialize_options: bincode::options(),
         }
@@ -38,55 +41,67 @@ impl Codec for BinaryCodec {
 
 impl BinaryCodec {
     /// Serializes a serializable object into a `Vec` of bytes.
-    pub fn binary_serialize<T: ?Sized>(&self, codec_style: &CodecStyle, value: &T) -> CResult<Vec<u8>>
-        where
-            T: serde::Serialize,
+    pub fn binary_serialize<T: ?Sized>(
+        &self,
+        codec_style: &CodecStyle,
+        value: &T,
+    ) -> CResult<Vec<u8>>
+    where
+        T: serde::Serialize,
     {
         match codec_style {
             CodecStyle::LittleFix(limit) => {
-                let bytes = self.serialize_options
+                let bytes = self
+                    .serialize_options
                     .with_limit(*limit)
                     .with_little_endian()
                     .with_fixint_encoding()
-                    .serialize(value).or_else(|e| {
-                    error!("binary serialize err: {:?}", &e);
-                    Err(ReError::Error(e.to_string()))
-                })?;
+                    .serialize(value)
+                    .or_else(|e| {
+                        error!("binary serialize err: {:?}", &e);
+                        Err(ReError::Error(e.to_string()))
+                    })?;
                 Ok(bytes)
             }
             CodecStyle::BigFix(limit) => {
-                let bytes = self.serialize_options
+                let bytes = self
+                    .serialize_options
                     .with_limit(*limit)
                     .with_big_endian()
                     .with_fixint_encoding()
-                    .serialize(value).or_else(|e| {
-                    error!("binary serialize err: {:?}", &e);
-                    Err(ReError::Error(e.to_string()))
-                })?;
+                    .serialize(value)
+                    .or_else(|e| {
+                        error!("binary serialize err: {:?}", &e);
+                        Err(ReError::Error(e.to_string()))
+                    })?;
                 Ok(bytes)
             }
             CodecStyle::LittleVar => {
-                let bytes = self.serialize_options
+                let bytes = self
+                    .serialize_options
                     .allow_trailing_bytes()
                     .with_no_limit()
                     .with_little_endian()
                     .with_varint_encoding()
-                    .serialize(value).or_else(|e| {
-                    error!("binary serialize err: {:?}", &e);
-                    Err(ReError::Error(e.to_string()))
-                })?;
+                    .serialize(value)
+                    .or_else(|e| {
+                        error!("binary serialize err: {:?}", &e);
+                        Err(ReError::Error(e.to_string()))
+                    })?;
                 Ok(bytes)
             }
             CodecStyle::BigVar => {
-                let bytes = self.serialize_options
+                let bytes = self
+                    .serialize_options
                     .allow_trailing_bytes()
                     .with_no_limit()
                     .with_big_endian()
                     .with_varint_encoding()
-                    .serialize(value).or_else(|e| {
-                    error!("binary serialize err: {:?}", &e);
-                    Err(ReError::Error(e.to_string()))
-                })?;
+                    .serialize(value)
+                    .or_else(|e| {
+                        error!("binary serialize err: {:?}", &e);
+                        Err(ReError::Error(e.to_string()))
+                    })?;
                 Ok(bytes)
             }
         }
@@ -94,54 +109,62 @@ impl BinaryCodec {
 
     /// Deserializes a slice of bytes into an instance of `T`.
     pub fn binary_deserialize<'a, T>(&self, codec_style: &CodecStyle, bytes: &'a [u8]) -> CResult<T>
-        where
-            T: serde::de::Deserialize<'a>,
+    where
+        T: serde::de::Deserialize<'a>,
     {
         match codec_style {
             CodecStyle::LittleFix(limit) => {
-                let r = self.serialize_options
+                let r = self
+                    .serialize_options
                     .with_limit(*limit)
                     .with_little_endian()
                     .with_fixint_encoding()
-                    .deserialize::<T>(bytes).or_else(|e| {
-                    error!("binary deserialize err: {:?}", &e);
-                    Err(ReError::Error(e.to_string()))
-                })?;
+                    .deserialize::<T>(bytes)
+                    .or_else(|e| {
+                        error!("binary deserialize err: {:?}", &e);
+                        Err(ReError::Error(e.to_string()))
+                    })?;
                 Ok(r)
             }
             CodecStyle::BigFix(limit) => {
-                let r = self.serialize_options
+                let r = self
+                    .serialize_options
                     .with_limit(*limit)
                     .with_big_endian()
                     .with_fixint_encoding()
-                    .deserialize::<T>(bytes).or_else(|e| {
-                    error!("binary deserialize err: {:?}", &e);
-                    Err(ReError::Error(e.to_string()))
-                })?;
+                    .deserialize::<T>(bytes)
+                    .or_else(|e| {
+                        error!("binary deserialize err: {:?}", &e);
+                        Err(ReError::Error(e.to_string()))
+                    })?;
                 Ok(r)
             }
             CodecStyle::LittleVar => {
-                let r = self.serialize_options
+                let r = self
+                    .serialize_options
                     .allow_trailing_bytes()
                     .with_no_limit()
                     .with_little_endian()
                     .with_varint_encoding()
-                    .deserialize::<T>(bytes).or_else(|e| {
-                    error!("binary deserialize err: {:?}", &e);
-                    Err(ReError::Error(e.to_string()))
-                })?;
+                    .deserialize::<T>(bytes)
+                    .or_else(|e| {
+                        error!("binary deserialize err: {:?}", &e);
+                        Err(ReError::Error(e.to_string()))
+                    })?;
                 Ok(r)
             }
             CodecStyle::BigVar => {
-                let r = self.serialize_options
+                let r = self
+                    .serialize_options
                     .allow_trailing_bytes()
                     .with_no_limit()
                     .with_big_endian()
                     .with_varint_encoding()
-                    .deserialize::<T>(bytes).or_else(|e| {
-                    error!("binary deserialize err: {:?}", &e);
-                    Err(ReError::Error(e.to_string()))
-                })?;
+                    .deserialize::<T>(bytes)
+                    .or_else(|e| {
+                        error!("binary deserialize err: {:?}", &e);
+                        Err(ReError::Error(e.to_string()))
+                    })?;
                 Ok(r)
             }
         }

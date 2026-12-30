@@ -44,11 +44,13 @@ pub(crate) struct SegmentHeader {
 
 impl SegmentHeader {
     /// 初始化文件头
-    pub fn new(file_path: &str,
-               id: u32,
-               first_index: u64,
-               max_segment_size: u64,
-               max_entries: u32) -> CResult<Self> {
+    pub fn new(
+        file_path: &str,
+        id: u32,
+        first_index: u64,
+        max_segment_size: u64,
+        max_entries: u32,
+    ) -> CResult<Self> {
         let mut bytes_buffer: [u8; SEGMENT_HEADER_SIZE_BYTES] = [0; SEGMENT_HEADER_SIZE_BYTES];
         let mut c = Cursor::new(&mut bytes_buffer[0..]);
         c.write_u32::<LittleEndian>(id)?;

@@ -1,22 +1,23 @@
-use std::alloc::AllocError;
+use crate::decimal_util::serialize;
 use bigdecimal::BigDecimal;
 use memory::Buffer;
-use crate::decimal_util::serialize;
+use std::alloc::AllocError;
 
 use crate::schema::data_type::Value;
 
 /// data_type Value序列化
 pub trait WriteValue {
-
     fn write_value(&mut self, v: &Value, extra_not_null_flag: bool) -> Result<usize, AllocError>;
 
     fn write_raw_value(&mut self, v: &Value) -> Result<usize, AllocError>;
-
 }
 
 impl WriteValue for Buffer {
-
-    fn write_value(&mut self, value: &Value, extra_not_null_flag: bool) -> Result<usize, AllocError> {
+    fn write_value(
+        &mut self,
+        value: &Value,
+        extra_not_null_flag: bool,
+    ) -> Result<usize, AllocError> {
         let mut size = 0;
 
         //head： isNull
@@ -49,10 +50,9 @@ impl WriteValue for Buffer {
     fn write_raw_value(&mut self, value: &Value) -> Result<usize, AllocError> {
         let mut size = 0;
         match value {
-            Value::Null => {
-            }
+            Value::Null => {}
             Value::Boolean(v) => {
-                self.write_byte(if *v {1} else {0})?;
+                self.write_byte(if *v { 1 } else { 0 })?;
                 size += 1;
             }
             Value::Byte(v) => {
@@ -67,7 +67,11 @@ impl WriteValue for Buffer {
                 self.write_bytes(&v.to_le_bytes())?;
                 size += 4;
             }
-            Value::Long(v) | Value::Date(v) | Value::Time(v) | Value::DateTime(v) | Value::Timestamp(v) => {
+            Value::Long(v)
+            | Value::Date(v)
+            | Value::Time(v)
+            | Value::DateTime(v)
+            | Value::Timestamp(v) => {
                 self.write_bytes(&v.to_le_bytes())?;
                 size += 8;
             }
@@ -119,9 +123,7 @@ impl WriteValue for Buffer {
 
         Ok(size)
     }
-
 }
-
 
 #[cfg(test)]
 mod test {
@@ -136,5 +138,4 @@ mod test {
         let int = Value::Int(111);
         buffer.write_value(&int, true).unwrap();
     }
-
 }

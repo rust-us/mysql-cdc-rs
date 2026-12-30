@@ -1,15 +1,15 @@
-use std::collections::HashMap;
-use std::io::Cursor;
-use crate::events::event_header::Header;
-use crate::events::declare::log_event::LogEvent;
-use serde::Serialize;
-use common::err::decode_error::ReError;
 use crate::alias::mysql::events::gtid_log_event::GtidLogEvent;
 use crate::alias::mysql::gtid::gtid::Gtid;
 use crate::decoder::table_cache_manager::TableCacheManager;
+use crate::events::declare::log_event::LogEvent;
+use crate::events::event_header::Header;
 use crate::events::event_raw::HeaderRef;
 use crate::events::log_context::LogContextRef;
 use crate::events::protocol::table_map_event::TableMapEvent;
+use common::err::decode_error::ReError;
+use serde::Serialize;
+use std::collections::HashMap;
+use std::io::Cursor;
 
 /// MySQL在binlog中记录每一个匿名事务之前会记录一个Anonymous_gtid_log_event表示接下来的事务是一个匿名事务。
 /// 注意：因为在5.6.34中并不会产生Anonymous_gtid_log_event，5.7.19版本才有.
@@ -32,7 +32,7 @@ use crate::events::protocol::table_map_event::TableMapEvent;
 /// +=====================================+============================+============================+
 #[derive(Debug, Serialize, Clone)]
 pub struct AnonymousGtidLogEvent {
-    pub gtid_event: GtidLogEvent
+    pub gtid_event: GtidLogEvent,
 }
 
 impl LogEvent for AnonymousGtidLogEvent {
@@ -44,27 +44,32 @@ impl LogEvent for AnonymousGtidLogEvent {
         self.gtid_event.len()
     }
 
-    fn parse(cursor: &mut Cursor<&[u8]>, header: HeaderRef, _context: LogContextRef,
-             _table_map: Option<&HashMap<u64, TableMapEvent>>,
-             _table_cache_manager: Option<&TableCacheManager>,) -> Result<AnonymousGtidLogEvent, ReError> where Self: Sized {
-        let (
-            flags,
-            source_id,
-            transaction_id,
-            lt_type,
-            last_committed,
-            sequence_number,
-            checksum,
-        ) = GtidLogEvent::parse_events_gtid(cursor, header.clone()).unwrap();
+    fn parse(
+        cursor: &mut Cursor<&[u8]>,
+        header: HeaderRef,
+        _context: LogContextRef,
+        _table_map: Option<&HashMap<u64, TableMapEvent>>,
+        _table_cache_manager: Option<&TableCacheManager>,
+    ) -> Result<AnonymousGtidLogEvent, ReError>
+    where
+        Self: Sized,
+    {
+        let (flags, source_id, transaction_id, lt_type, last_committed, sequence_number, checksum) =
+            GtidLogEvent::parse_events_gtid(cursor, header.clone()).unwrap();
 
         header.borrow_mut().update_checksum(checksum);
 
         let gtid = Gtid::new(source_id, transaction_id);
 
-        let gtid_event = GtidLogEvent::new(Header::copy(header), flags, gtid, lt_type, last_committed, sequence_number);
+        let gtid_event = GtidLogEvent::new(
+            Header::copy(header),
+            flags,
+            gtid,
+            lt_type,
+            last_committed,
+            sequence_number,
+        );
 
-        Ok(AnonymousGtidLogEvent {
-            gtid_event
-        })
+        Ok(AnonymousGtidLogEvent { gtid_event })
     }
 }

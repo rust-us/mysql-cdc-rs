@@ -1,7 +1,7 @@
+use crate::commands::command::CommandType;
+use binlog::alias::mysql::gtid::gtid_set::GtidSet;
 use byteorder::{LittleEndian, WriteBytesExt};
 use std::io::{self, Cursor, Write};
-use binlog::alias::mysql::gtid::gtid_set::GtidSet;
-use crate::commands::command::CommandType;
 
 pub struct DumpBinlogGtidCommand {
     pub server_id: u32,

@@ -1,11 +1,11 @@
-use std::fmt::{Display, Formatter};
-use std::io;
-use std::str::FromStr;
-use serde::Serialize;
-use common::err::decode_error::ReError;
 use crate::alias::mysql::gtid::gtid::Gtid;
 use crate::alias::mysql::gtid::interval::Interval;
 use crate::alias::mysql::gtid::uuid::Uuid;
+use common::err::decode_error::ReError;
+use serde::Serialize;
+use std::fmt::{Display, Formatter};
+use std::io;
+use std::str::FromStr;
 
 #[derive(Debug, Serialize, Clone)]
 pub struct UuidSet {
@@ -51,7 +51,10 @@ impl<'a> FromStr for UuidSet {
                 // };
 
                 if range.len() != 1 && range.len() != 2 {
-                    return Err(UuidSet::wrap_err(format!("invalid GnoInterval format: {}", s)));
+                    return Err(UuidSet::wrap_err(format!(
+                        "invalid GnoInterval format: {}",
+                        s
+                    )));
                 }
                 if range.len() == 1 {
                     let start = UuidSet::parse_interval_num(range[0], s)?;
@@ -73,7 +76,6 @@ impl<'a> FromStr for UuidSet {
     }
 }
 
-
 impl UuidSet {
     pub fn new(source_id: Uuid, mut intervals: Vec<Interval>) -> UuidSet {
         if intervals.len() > 1 {
@@ -85,7 +87,6 @@ impl UuidSet {
             intervals,
         }
     }
-
 
     /// Adds a gtid value to the UuidSet.
     pub fn add_gtid(&mut self, gtid: Gtid) -> Result<bool, ReError> {
@@ -105,7 +106,9 @@ impl UuidSet {
             } else if interval.get_end() + 1 == gtid.transaction_id {
                 interval.set_end(gtid.transaction_id);
                 added = true;
-            } else if interval.get_start() <= gtid.transaction_id && gtid.transaction_id <= interval.get_end() {
+            } else if interval.get_start() <= gtid.transaction_id
+                && gtid.transaction_id <= interval.get_end()
+            {
                 return Ok(false);
             }
         }
@@ -167,7 +170,6 @@ impl UuidSet {
     pub fn intervals(&self) -> &Vec<Interval> {
         &self.intervals
     }
-
 }
 
 impl Display for UuidSet {

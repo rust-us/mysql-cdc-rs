@@ -1,27 +1,29 @@
-use std::collections::HashMap;
-use std::io::{Cursor, ErrorKind, Read};
-use byteorder::{LittleEndian, ReadBytesExt};
-use bytes::Buf;
-use tracing::error;
-use common::binlog::column::column_type::SrcColumnType;
-use common::binlog::column::column_value::SrcColumnValue;
-use common::err::decode_error::ReError;
-use crate::utils::{parse_bit, parse_blob, parse_date, parse_date_time, parse_date_time2, parse_string, parse_time, parse_time2, parse_timestamp, parse_timestamp2, parse_year};
-use crate::events::protocol::table_map_event::TableMapEvent;
-use crate::{ExtraData, ExtraDataFormat, Flags, Payload};
 use crate::binlog_server::TABLE_MAP_EVENT;
 use crate::events::declare::log_event::EXTRA_ROW_INFO_HDR_BYTES;
 use crate::events::protocol::format_description_log_event::ROWS_HEADER_LEN_V2;
+use crate::events::protocol::table_map_event::TableMapEvent;
 use crate::row::actual_string_type::get_actual_string_type;
 use crate::row::decimal::parse_decimal;
 use crate::row::row_data::{RowData, UpdateRowData};
 use crate::row::rows::{ExtraDataType, RowEventVersion};
+use crate::utils::{
+    parse_bit, parse_blob, parse_date, parse_date_time, parse_date_time2, parse_string, parse_time,
+    parse_time2, parse_timestamp, parse_timestamp2, parse_year,
+};
 use crate::utils::{read_bitmap_little_endian, read_len_enc_num, read_string};
+use crate::{ExtraData, ExtraDataFormat, Flags, Payload};
+use byteorder::{LittleEndian, ReadBytesExt};
+use bytes::Buf;
+use common::binlog::column::column_type::SrcColumnType;
+use common::binlog::column::column_value::SrcColumnValue;
+use common::err::decode_error::ReError;
+use std::collections::HashMap;
+use std::io::{Cursor, ErrorKind, Read};
+use tracing::error;
 
 pub const TABLE_MAP_NOT_FOUND: &str =
     "No preceding TableMapEvent event was found for the row event. \
 You possibly started replication in the middle of logical event group.";
-
 
 /// 解析 row 数据的 Post-Header 信息
 ///
@@ -35,13 +37,15 @@ You possibly started replication in the middle of logical event group.";
 /// values is :
 /// (table_id, flags, extra_data_len, extra_data, columns_number, version)
 ///
-pub fn parse_head(cursor: &mut Cursor<&[u8]>, post_header_len:u8)
-                  -> Result<(u64, u16, u16, Vec<ExtraData>, usize, RowEventVersion), ReError> {
+pub fn parse_head(
+    cursor: &mut Cursor<&[u8]>,
+    post_header_len: u8,
+) -> Result<(u64, u16, u16, Vec<ExtraData>, usize, RowEventVersion), ReError> {
     let table_id = match post_header_len as u32 {
         6 => {
             // Master is of an intermediate source tree before 5.1.4. Id is 4 bytes
             cursor.read_u32::<LittleEndian>()? as u64
-        },
+        }
         _ => {
             // RW_FLAGS_OFFSET
             cursor.read_u48::<LittleEndian>()? as u64
@@ -55,7 +59,7 @@ pub fn parse_head(cursor: &mut Cursor<&[u8]>, post_header_len:u8)
         let extra_data_length = cursor.read_u16::<LittleEndian>()?;
         assert!(extra_data_length >= 2);
 
-        let header_len:usize = extra_data_length as usize - 2usize;
+        let header_len: usize = extra_data_length as usize - 2usize;
 
         let extra_data = match header_len {
             /* ExtraDataType::RW_V_EXTRAINFO_TAG */
@@ -71,7 +75,7 @@ pub fn parse_head(cursor: &mut Cursor<&[u8]>, post_header_len:u8)
                     v.push(extra);
                 }
                 v
-            },
+            }
         };
 
         (extra_data_length, extra_data, RowEventVersion::V2)
@@ -85,7 +89,14 @@ pub fn parse_head(cursor: &mut Cursor<&[u8]>, post_header_len:u8)
 
     let (_, columns_number) = read_len_enc_num(cursor)?;
 
-    Ok((table_id, flags, extra_data_length, extra_data, columns_number as usize, version))
+    Ok((
+        table_id,
+        flags,
+        extra_data_length,
+        extra_data,
+        columns_number as usize,
+        version,
+    ))
 }
 
 /// Parsing row based events.
@@ -96,8 +107,8 @@ pub fn parse_row_data_list(
     cursor: &mut Cursor<&[u8]>,
     table_map: &HashMap<u64, TableMapEvent>,
     table_id: u64,
-    columns_present: &Vec<bool>) -> Result<Vec<RowData>, ReError> {
-
+    columns_present: &Vec<bool>,
+) -> Result<Vec<RowData>, ReError> {
     let tme = TABLE_MAP_EVENT.lock().unwrap();
     let table = match table_map.get(&table_id) {
         Some(x) => x,
@@ -105,11 +116,9 @@ pub fn parse_row_data_list(
             // 兼容
             match tme.get(&table_id) {
                 Some(y) => y,
-                None => {
-                    return Err(ReError::String(TABLE_MAP_NOT_FOUND.to_string()))
-                },
+                None => return Err(ReError::String(TABLE_MAP_NOT_FOUND.to_string())),
             }
-        },
+        }
     };
 
     // let columns_present = u8_to_bool(image_bits);
@@ -138,14 +147,13 @@ pub fn parse_row_data_list(
     Ok(rows)
 }
 
-
 pub fn parse_update_row_data_list(
     cursor: &mut Cursor<&[u8]>,
     table_map: &HashMap<u64, TableMapEvent>,
     table_id: u64,
     before_image: &Vec<bool>,
-    after_image: &Vec<bool>) -> Result<Vec<UpdateRowData>, ReError> {
-
+    after_image: &Vec<bool>,
+) -> Result<Vec<UpdateRowData>, ReError> {
     let tme = TABLE_MAP_EVENT.lock().unwrap();
     let table = match table_map.get(&table_id) {
         Some(x) => x,
@@ -153,11 +161,9 @@ pub fn parse_update_row_data_list(
             // 兼容
             match tme.get(&table_id) {
                 Some(y) => y,
-                None => {
-                    return Err(ReError::String(TABLE_MAP_NOT_FOUND.to_string()))
-                },
+                None => return Err(ReError::String(TABLE_MAP_NOT_FOUND.to_string())),
             }
-        },
+        }
     };
 
     let cells_included_before_update = get_bits_number(before_image);
@@ -165,21 +171,16 @@ pub fn parse_update_row_data_list(
     let mut rows = Vec::new();
 
     while cursor.has_remaining() {
-        let row_before_update_content = parse_row(
-            cursor,
-            table,
-            before_image,
-            cells_included_before_update,
-        )?;
+        let row_before_update_content =
+            parse_row(cursor, table, before_image, cells_included_before_update)?;
 
-        let row_after_update_content = parse_row(
-            cursor,
-            table,
-            after_image,
-            cells_included_after_update,
-        )?;
+        let row_after_update_content =
+            parse_row(cursor, table, after_image, cells_included_after_update)?;
 
-        rows.push(UpdateRowData::new(row_before_update_content, row_after_update_content));
+        rows.push(UpdateRowData::new(
+            row_before_update_content,
+            row_after_update_content,
+        ));
     }
 
     Ok(rows)
@@ -189,8 +190,8 @@ fn parse_row(
     cursor: &mut Cursor<&[u8]>,
     table_map: &TableMapEvent,
     columns_present: &Vec<bool>,
-    cells_included: usize) -> Result<RowData, ReError> {
-
+    cells_included: usize,
+) -> Result<RowData, ReError> {
     let column_types = table_map.get_column_types();
     let mut row = Vec::with_capacity(column_types.len());
     let null_bitmap = read_bitmap_little_endian(cursor, cells_included)?;
@@ -206,7 +207,6 @@ fn parse_row(
         else if null_bitmap[i - skipped_columns] {
             row.push(None);
         }
-
         // Column has data
         else {
             let mut column_type = column_types[i];
@@ -231,8 +231,8 @@ fn get_bits_number(bitmap: &Vec<bool>) -> usize {
 fn parse_cell(
     cursor: &mut Cursor<&[u8]>,
     column_type: u8,
-    metadata: u16) -> Result<SrcColumnValue, ReError> {
-
+    metadata: u16,
+) -> Result<SrcColumnValue, ReError> {
     let value = match SrcColumnType::try_from(column_type).unwrap() {
         /* Numeric types. The only place where numbers can be negative */
         SrcColumnType::Tiny => SrcColumnValue::TinyInt(cursor.read_u8()?),
@@ -242,10 +242,13 @@ fn parse_cell(
         SrcColumnType::LongLong => SrcColumnValue::BigInt(cursor.read_u64::<LittleEndian>()?),
         SrcColumnType::Float => SrcColumnValue::Float(cursor.read_f32::<LittleEndian>()?),
         SrcColumnType::Double => SrcColumnValue::Double(cursor.read_f64::<LittleEndian>()?),
-        SrcColumnType::Decimal |
-        SrcColumnType::NewDecimal => SrcColumnValue::Decimal(parse_decimal(cursor, metadata)?),
+        SrcColumnType::Decimal | SrcColumnType::NewDecimal => {
+            SrcColumnValue::Decimal(parse_decimal(cursor, metadata)?)
+        }
         /* String types, includes varchar, varbinary & fixed char, binary */
-        SrcColumnType::VarString | SrcColumnType::VarChar | SrcColumnType::String => SrcColumnValue::String(parse_string(cursor, metadata)?),
+        SrcColumnType::VarString | SrcColumnType::VarChar | SrcColumnType::String => {
+            SrcColumnValue::String(parse_string(cursor, metadata)?)
+        }
         /* BIT, ENUM, SET types */
         SrcColumnType::Bit => SrcColumnValue::Bit(parse_bit(cursor, metadata)?),
         SrcColumnType::Enum => {
@@ -275,7 +278,6 @@ fn parse_cell(
         SrcColumnType::Json => SrcColumnValue::Blob(parse_blob(cursor, metadata)?),
         // Null
         // Bool
-
         _ => {
             return Err(ReError::String(format!(
                 "Parsing column type {:?} is not supported",
@@ -315,12 +317,11 @@ fn parse_extra_data<'a>(cursor: &mut Cursor<&[u8]>) -> Result<ExtraData, ReError
     let payload = read_string(cursor, check_len as usize)?;
 
     Ok(ExtraData {
-            d_type,
-            data: Payload::ExtraDataInfo {
-                length: check_len,
-                format: extra_data_format,
-                payload,
-            },
+        d_type,
+        data: Payload::ExtraDataInfo {
+            length: check_len,
+            format: extra_data_format,
+            payload,
         },
-    )
+    })
 }

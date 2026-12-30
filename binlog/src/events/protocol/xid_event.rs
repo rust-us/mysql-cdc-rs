@@ -1,14 +1,14 @@
-use std::collections::HashMap;
-use std::io::Cursor;
-use byteorder::{LittleEndian, ReadBytesExt};
-use serde::Serialize;
-use common::err::decode_error::ReError;
 use crate::decoder::table_cache_manager::TableCacheManager;
 use crate::events::declare::log_event::LogEvent;
 use crate::events::event_header::Header;
 use crate::events::event_raw::HeaderRef;
 use crate::events::log_context::LogContextRef;
 use crate::events::protocol::table_map_event::TableMapEvent;
+use byteorder::{LittleEndian, ReadBytesExt};
+use common::err::decode_error::ReError;
+use serde::Serialize;
+use std::collections::HashMap;
+use std::io::Cursor;
 
 #[derive(Debug, Serialize, PartialEq, Eq, Clone)]
 pub struct XidLogEvent {
@@ -19,10 +19,7 @@ pub struct XidLogEvent {
 
 impl XidLogEvent {
     pub fn new(header: Header, xid: u64) -> XidLogEvent {
-        XidLogEvent {
-            header,
-            xid,
-        }
+        XidLogEvent { header, xid }
     }
 
     pub fn get_xid(&self) -> u64 {
@@ -45,7 +42,10 @@ impl LogEvent for XidLogEvent {
         _context: LogContextRef,
         _table_map: Option<&HashMap<u64, TableMapEvent>>,
         _table_cache_manager: Option<&TableCacheManager>,
-    ) -> Result<XidLogEvent, ReError> where Self: Sized {
+    ) -> Result<XidLogEvent, ReError>
+    where
+        Self: Sized,
+    {
         let xid = cursor.read_u64::<LittleEndian>()?;
 
         let checksum = cursor.read_u32::<LittleEndian>()?;

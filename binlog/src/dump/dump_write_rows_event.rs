@@ -1,5 +1,5 @@
-use serde::Serialize;
 use crate::row::row_data::RowData;
+use serde::Serialize;
 
 #[derive(Debug, Serialize, Clone)]
 pub struct DumpWriteRowsEvent {

@@ -42,7 +42,6 @@ pub enum BinlogType {
     /// 如一些函数，statement无法完成主从复制的操作，则采用row格式保存binlog，
     /// MySQL会根据执行的每一条具体的sql语句来区分对待记录的日志形式，也就是在Statement和Row之间选择一种。
     Mixed,
-
 }
 
 ///
@@ -132,12 +131,12 @@ pub enum LogEventType {
     PREVIOUS_GTIDS_LOG_EVENT = 35,
 
     ///
-    TRANSACTION_CONTEXT_EVENT= 36,
+    TRANSACTION_CONTEXT_EVENT = 36,
 
-    VIEW_CHANGE_EVENT= 37,
+    VIEW_CHANGE_EVENT = 37,
 
     /* Prepared XA transaction terminal event similar to Xid */
-    XA_PREPARE_LOG_EVENT= 38,
+    XA_PREPARE_LOG_EVENT = 38,
 
     /// Extension of UPDATE_ROWS_EVENT, allowing partial values according to binlog_row_value_options.
     PARTIAL_UPDATE_ROWS_EVENT = 39,
@@ -203,33 +202,33 @@ impl From<u8> for LogEventType {
             0x07 => LogEventType::SLAVE_EVENT,
             0x08 => LogEventType::CREATE_FILE_EVENT,
             0x09 => LogEventType::APPEND_BLOCK_EVENT,
-            0x0a => LogEventType::EXEC_LOAD_EVENT,     // 10
-            0x0b => LogEventType::DELETE_FILE_EVENT,   // 11
-            0x0c => LogEventType::NEW_LOAD_EVENT,      // 12
-            0x0d => LogEventType::RAND_EVENT,          // 13
-            0x0e => LogEventType::USER_VAR_EVENT,      // 14
+            0x0a => LogEventType::EXEC_LOAD_EVENT,   // 10
+            0x0b => LogEventType::DELETE_FILE_EVENT, // 11
+            0x0c => LogEventType::NEW_LOAD_EVENT,    // 12
+            0x0d => LogEventType::RAND_EVENT,        // 13
+            0x0e => LogEventType::USER_VAR_EVENT,    // 14
             0x0f => LogEventType::FORMAT_DESCRIPTION_EVENT, // 15
-            0x10 => LogEventType::XID_EVENT,           // 16
-            0x11 => LogEventType::BEGIN_LOAD_QUERY_EVENT,      // 17
-            0x12 => LogEventType::EXECUTE_LOAD_QUERY_EVENT,    // 18
+            0x10 => LogEventType::XID_EVENT,         // 16
+            0x11 => LogEventType::BEGIN_LOAD_QUERY_EVENT, // 17
+            0x12 => LogEventType::EXECUTE_LOAD_QUERY_EVENT, // 18
             // ROW EVENT之前产生，为的是对ROW EVENT解析提供依据。
-            0x13 => LogEventType::TABLE_MAP_EVENT,     // 19
+            0x13 => LogEventType::TABLE_MAP_EVENT, // 19
             0x14 => LogEventType::PRE_GA_WRITE_ROWS_EVENT,
             0x15 => LogEventType::PRE_GA_UPDATE_ROWS_EVENT,
             0x16 => LogEventType::PRE_GA_DELETE_ROWS_EVENT,
             0x17 => LogEventType::WRITE_ROWS_EVENT_V1,
             0x18 => LogEventType::UPDATE_ROWS_EVENT_V1,
             0x19 => LogEventType::DELETE_ROWS_EVENT_V1,
-            0x1a => LogEventType::INCIDENT_EVENT,      // 26
-            0x1b => LogEventType::HEARTBEAT_LOG_EVENT,     // 27
-            0x1c => LogEventType::IGNORABLE_LOG_EVENT,     // 28
-            0x1d => LogEventType::ROWS_QUERY_LOG_EVENT,     // 29
-            0x1e => LogEventType::WRITE_ROWS_EVENT, // 30
-            0x1f => LogEventType::UPDATE_ROWS_EVENT,// 31
-            0x20 => LogEventType::DELETE_ROWS_EVENT,// 32
-            0x21 => LogEventType::GTID_LOG_EVENT,// 33
-            0x22 => LogEventType::ANONYMOUS_GTID_LOG_EVENT,// 34
-            0x23 => LogEventType::PREVIOUS_GTIDS_LOG_EVENT,// 35
+            0x1a => LogEventType::INCIDENT_EVENT,       // 26
+            0x1b => LogEventType::HEARTBEAT_LOG_EVENT,  // 27
+            0x1c => LogEventType::IGNORABLE_LOG_EVENT,  // 28
+            0x1d => LogEventType::ROWS_QUERY_LOG_EVENT, // 29
+            0x1e => LogEventType::WRITE_ROWS_EVENT,     // 30
+            0x1f => LogEventType::UPDATE_ROWS_EVENT,    // 31
+            0x20 => LogEventType::DELETE_ROWS_EVENT,    // 32
+            0x21 => LogEventType::GTID_LOG_EVENT,       // 33
+            0x22 => LogEventType::ANONYMOUS_GTID_LOG_EVENT, // 34
+            0x23 => LogEventType::PREVIOUS_GTIDS_LOG_EVENT, // 35
             36 => LogEventType::TRANSACTION_CONTEXT_EVENT,
             37 => LogEventType::VIEW_CHANGE_EVENT,
             38 => LogEventType::XA_PREPARE_LOG_EVENT,
@@ -237,8 +236,8 @@ impl From<u8> for LogEventType {
             40 => LogEventType::TRANSACTION_PAYLOAD_EVENT,
             // @see https://dev.mysql.com/doc/dev/mysql-server/latest/namespacemysql_1_1binlog_1_1event.html#a4a991abea842d4e50cbee0e490c28ceea1b1312ed0f5322b720ab2b957b0e9999
             41 => LogEventType::HEARTBEAT_LOG_EVENT_V2,
-            42 => LogEventType::MYSQL_ENUM_END_EVENT,// 42
-            171 => LogEventType::ENUM_END_EVENT,// 171
+            42 => LogEventType::MYSQL_ENUM_END_EVENT, // 42
+            171 => LogEventType::ENUM_END_EVENT,      // 171
 
             t @ _ => {
                 error!("unexpected event type: {:x}", t);

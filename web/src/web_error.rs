@@ -1,6 +1,6 @@
+use serde_derive::{Deserialize, Serialize};
 use std::fmt;
 use std::fmt::Display;
-use serde_derive::{Deserialize, Serialize};
 
 /// Result returning Error
 pub type WResult<T> = std::result::Result<T, WebError>;

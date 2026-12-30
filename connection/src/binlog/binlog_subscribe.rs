@@ -1,31 +1,33 @@
-use std::cell::RefCell;
-use std::fmt::Debug;
-use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::thread;
-use std::time::{Duration, Instant};
-use serde::Serialize;
-use tracing::{debug, error, info, instrument};
-use binlog::events::binlog_event::BinlogEvent;
-use binlog::events::log_context::ILogContext;
-use binlog::events::log_position::LogFilePosition;
-use common::binlog::FIRST_EVENT_POSITION;
+use crate::binlog::binlog_events_wrapper::BinlogEventsWrapper;
 use crate::binlog::binlog_options::BinlogOptions;
 use crate::binlog::lifecycle::lifecycle::BinlogLifecycle;
-use crate::TIMEOUT_LATENCY_DELTA;
-use crate::TIMEOUT_MESSAGE;
-use common::config::{BinlogConfig, DEFAULT_BINLOG_HEARTBEAT_INTERVAL_SECS, DEFAULT_BINLOG_SERVER_ID};
-use common::config::load_style::Format;
-use common::err::CResult;
-use common::err::decode_error::ReError;
-use common::pretty_util::{to_bytes_len_pretty, to_duration_pretty, to_string_pretty};
-use common::server::Server;
-use crate::binlog::binlog_events_wrapper::{BinlogEventsWrapper};
 use crate::conn::binlog_connection::{BinlogConnection, IBinlogConnection};
 use crate::conn::connection::IConnection;
 use crate::conn::connection_options::{ClientIdentity, ConnectionOptions, SslOpts};
 use crate::conn::ssl_mode::SslMode;
 use crate::env_options::EnvOptions;
+use crate::TIMEOUT_LATENCY_DELTA;
+use crate::TIMEOUT_MESSAGE;
+use binlog::events::binlog_event::BinlogEvent;
+use binlog::events::log_context::ILogContext;
+use binlog::events::log_position::LogFilePosition;
+use common::binlog::FIRST_EVENT_POSITION;
+use common::config::load_style::Format;
+use common::config::{
+    BinlogConfig, DEFAULT_BINLOG_HEARTBEAT_INTERVAL_SECS, DEFAULT_BINLOG_SERVER_ID,
+};
+use common::err::decode_error::ReError;
+use common::err::CResult;
+use common::pretty_util::{to_bytes_len_pretty, to_duration_pretty, to_string_pretty};
+use common::server::Server;
+use serde::Serialize;
+use std::cell::RefCell;
+use std::fmt::Debug;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
+use std::thread;
+use std::time::{Duration, Instant};
+use tracing::{debug, error, info, instrument};
 
 /// Binlog 订阅器
 ///
@@ -142,7 +144,10 @@ impl BinlogLifecycle for BinlogSubscribe {
             .unwrap_or(DEFAULT_BINLOG_HEARTBEAT_INTERVAL_SECS);
         self.heartbeat_interval = Duration::from_secs(heartbeat_secs);
         opts.heartbeat_interval = self.heartbeat_interval;
-        info!("binlog master heartbeat interval: {:?}", self.heartbeat_interval);
+        info!(
+            "binlog master heartbeat interval: {:?}",
+            self.heartbeat_interval
+        );
 
         // 读超时: 空闲时周期性唤醒，使停机信号能被及时响应
         if let Some(millis) = binlog_config.read_timeout_millis {
@@ -161,8 +166,13 @@ impl BinlogLifecycle for BinlogSubscribe {
                 .position
                 .unwrap_or(FIRST_EVENT_POSITION as i64)
                 .max(FIRST_EVENT_POSITION as i64) as u64;
-            info!("binlog replication start from position: {}@{}", file_name, position);
-            opts.binlog = Some(Arc::new(RefCell::new(BinlogOptions::from_position(file_name, position))));
+            info!(
+                "binlog replication start from position: {}@{}",
+                file_name, position
+            );
+            opts.binlog = Some(Arc::new(RefCell::new(BinlogOptions::from_position(
+                file_name, position,
+            ))));
         }
 
         let binlog_conn = BinlogConnection::new(&opts);
@@ -188,7 +198,11 @@ impl BinlogLifecycle for BinlogSubscribe {
 }
 
 impl BinlogSubscribe {
-    pub fn new(debug: bool, binlog_config: BinlogConfig, subscribe_options: SubscribeOptions) -> Self {
+    pub fn new(
+        debug: bool,
+        binlog_config: BinlogConfig,
+        subscribe_options: SubscribeOptions,
+    ) -> Self {
         BinlogSubscribe {
             debug,
             conn: None,
@@ -216,7 +230,11 @@ impl BinlogSubscribe {
     /// 按配置装配 SSL 模式与证书选项。
     ///
     /// 未配置 `[binlog.ssl]` 时为 Disabled，行为与以前完全一致(明文)。
-    fn apply_ssl_options(&self, opts: &mut ConnectionOptions, binlog_config: &BinlogConfig) -> CResult<()> {
+    fn apply_ssl_options(
+        &self,
+        opts: &mut ConnectionOptions,
+        binlog_config: &BinlogConfig,
+    ) -> CResult<()> {
         let Some(ssl) = binlog_config.ssl.as_ref() else {
             return Ok(());
         };
@@ -256,12 +274,22 @@ impl BinlogSubscribe {
 
     /// 当前已经处理的binlog数量
     pub fn load_read_ptr(&self) -> u64 {
-        self.conn.as_ref().unwrap().get_log_context().borrow().load_read_ptr()
+        self.conn
+            .as_ref()
+            .unwrap()
+            .get_log_context()
+            .borrow()
+            .load_read_ptr()
     }
 
     /// 获取当前 LogFilePosition
     pub fn get_log_position(&self) -> LogFilePosition {
-        self.conn.as_ref().unwrap().get_log_context().borrow().get_log_position()
+        self.conn
+            .as_ref()
+            .unwrap()
+            .get_log_context()
+            .borrow()
+            .get_log_position()
     }
 
     pub fn get_binlog_config(&self) -> BinlogConfig {
@@ -351,9 +379,11 @@ impl BinlogSubscribe {
 
         // 输出耗时信息
         if let Some(during) = binlogs_wrapper.get_during_time() {
-            println!("binlog 读取完成，耗时：{}， 收包总大小 {} bytes.",
-                     to_duration_pretty(&during),
-                     to_bytes_len_pretty(binlogs_wrapper.get_receives_bytes()));
+            println!(
+                "binlog 读取完成，耗时：{}， 收包总大小 {} bytes.",
+                to_duration_pretty(&during),
+                to_bytes_len_pretty(binlogs_wrapper.get_receives_bytes())
+            );
         }
         info!("binlog subscribe finished, handled {} events.", event_count);
 
@@ -366,19 +396,31 @@ impl BinlogSubscribe {
 
         if self.subscribe_options.is_debug() {
             let log_pos = self.get_log_position();
-            println!("[{:?} {}], pos {} in {} \n{:?}\n",
-                     event_type, self.load_read_ptr(), log_pos.get_position(), log_pos.get_file_name(),
-                     to_string_pretty(&self.subscribe_options.get_format(), event));
+            println!(
+                "[{:?} {}], pos {} in {} \n{:?}\n",
+                event_type,
+                self.load_read_ptr(),
+                log_pos.get_position(),
+                log_pos.get_file_name(),
+                to_string_pretty(&self.subscribe_options.get_format(), event)
+            );
         } else if self.subscribe_options.is_print_logs() {
             let log_pos = self.get_log_position();
-            println!("[{:?} {}], pos {} in {}\n",
-                     event_type, self.load_read_ptr(), log_pos.get_position(), log_pos.get_file_name());
+            println!(
+                "[{:?} {}], pos {} in {}\n",
+                event_type,
+                self.load_read_ptr(),
+                log_pos.get_position(),
+                log_pos.get_file_name()
+            );
         }
     }
 
     /// 同步获取 binlog 事件迭代器
     fn binlogs_sync(&mut self) -> Result<BinlogEventsWrapper, ReError> {
-        let conn = self.conn.as_mut()
+        let conn = self
+            .conn
+            .as_mut()
             .ok_or_else(|| ReError::String("binlog connection not setup.".to_string()))?;
         conn.binlog(self.binlog_config.payload_buffer_size)
     }
@@ -391,7 +433,14 @@ impl BinlogSubscribe {
                 debug!("服务启动成功。尝试连接成功！！！");
             }
             Err(err) => {
-                error!("数据库 {} 连接失败!", format!("{}:{}", self.binlog_config.get_host(), self.binlog_config.get_port()));
+                error!(
+                    "数据库 {} 连接失败!",
+                    format!(
+                        "{}:{}",
+                        self.binlog_config.get_host(),
+                        self.binlog_config.get_port()
+                    )
+                );
                 return Err(err);
             }
         }
@@ -433,8 +482,8 @@ mod test {
     use std::thread;
     use std::time::Duration;
 
-    use common::config::BinlogConfig;
     use common::config::load_style::Format;
+    use common::config::BinlogConfig;
 
     use super::{BinlogSubscribe, IdleWatchdog, SubscribeOptions};
 
@@ -446,14 +495,23 @@ mod test {
         assert!(disabled.exceeded().is_none());
 
         let mut watchdog = IdleWatchdog::new(Some(Duration::from_millis(40)));
-        assert!(watchdog.exceeded().is_none(), "just created, should be alive");
+        assert!(
+            watchdog.exceeded().is_none(),
+            "just created, should be alive"
+        );
 
         thread::sleep(Duration::from_millis(80));
-        assert!(watchdog.exceeded().is_some(), "should be considered dead after max idle");
+        assert!(
+            watchdog.exceeded().is_some(),
+            "should be considered dead after max idle"
+        );
 
         // 收到数据(含心跳)后重新计时
         watchdog.on_data();
-        assert!(watchdog.exceeded().is_none(), "should be alive after receiving data");
+        assert!(
+            watchdog.exceeded().is_none(),
+            "should be alive after receiving data"
+        );
     }
 
     /// 心跳间隔决定存活检测上限，且需留出网络延迟冗余。
@@ -465,7 +523,9 @@ mod test {
             SubscribeOptions::new(false, false, Format::None),
         );
 
-        let idle_timeout = subscribe.idle_timeout().expect("heartbeat enabled by default");
+        let idle_timeout = subscribe
+            .idle_timeout()
+            .expect("heartbeat enabled by default");
         assert!(
             idle_timeout > subscribe.heartbeat_interval(),
             "idle timeout should allow for network latency beyond one heartbeat"

@@ -1,36 +1,35 @@
-use std::collections::HashMap;
-use std::io::Cursor;
-use common::err::decode_error::{ReError, ErrorContext};
 use crate::b_type::LogEventType;
+use crate::decoder::event_decoder_registry::{DecoderPriority, EventDecoder};
+use crate::decoder::table_cache_manager::TableCacheManager;
 use crate::events::binlog_event::BinlogEvent;
+use crate::events::declare::log_event::LogEvent;
 use crate::events::event_header::Header;
 use crate::events::event_raw::HeaderRef;
 use crate::events::log_context::LogContextRef;
-use crate::events::declare::log_event::LogEvent;
-use crate::decoder::table_cache_manager::TableCacheManager;
-use crate::decoder::event_decoder_registry::{EventDecoder, DecoderPriority};
 use crate::events::protocol::table_map_event::TableMapEvent;
+use common::err::decode_error::{ErrorContext, ReError};
+use std::collections::HashMap;
+use std::io::Cursor;
 // Import all the event types we need
-use crate::events::protocol::unknown_event::UnknownEvent;
-use crate::events::protocol::v4::start_v3_event::StartV3Event;
-use crate::events::protocol::query_event::QueryEvent;
-use crate::events::protocol::stop_event::StopEvent;
-use crate::events::protocol::rotate_event::RotateEvent;
-use crate::events::protocol::int_var_event::IntVarEvent;
-use crate::events::protocol::user_var_event::UserVarEvent;
-use crate::events::protocol::format_description_log_event::FormatDescriptionEvent;
-use crate::events::protocol::xid_event::XidLogEvent;
-use crate::events::protocol::write_rows_v12_event::WriteRowsEvent;
-use crate::events::protocol::update_rows_v12_event::UpdateRowsEvent;
-use crate::events::protocol::delete_rows_v12_event::DeleteRowsEvent;
 use crate::alias::mysql::events::gtid_log_event::GtidLogEvent;
 use crate::alias::mysql::events::previous_gtids_event::PreviousGtidsLogEvent;
 use crate::events::protocol::anonymous_gtid_log_event::AnonymousGtidLogEvent;
+use crate::events::protocol::delete_rows_v12_event::DeleteRowsEvent;
+use crate::events::protocol::format_description_log_event::FormatDescriptionEvent;
+use crate::events::protocol::int_var_event::IntVarEvent;
+use crate::events::protocol::query_event::QueryEvent;
+use crate::events::protocol::rotate_event::RotateEvent;
+use crate::events::protocol::stop_event::StopEvent;
+use crate::events::protocol::unknown_event::UnknownEvent;
+use crate::events::protocol::update_rows_v12_event::UpdateRowsEvent;
+use crate::events::protocol::user_var_event::UserVarEvent;
+use crate::events::protocol::v4::start_v3_event::StartV3Event;
+use crate::events::protocol::write_rows_v12_event::WriteRowsEvent;
+use crate::events::protocol::xid_event::XidLogEvent;
 
 // Import parser functions
 use crate::decoder::event_decoder_impl::{
-    parse_rand, parse_begin_load_query,
-    parse_execute_load_query, parse_row_query
+    parse_begin_load_query, parse_execute_load_query, parse_rand, parse_row_query,
 };
 
 // Additional imports for I/O operations
@@ -41,8 +40,12 @@ use std::io::Read;
 pub struct UnknownEventDecoder;
 
 impl EventDecoder for UnknownEventDecoder {
-    fn event_type(&self) -> u8 { LogEventType::UNKNOWN_EVENT.as_val() as u8 }
-    fn name(&self) -> &'static str { "UnknownEventDecoder" }
+    fn event_type(&self) -> u8 {
+        LogEventType::UNKNOWN_EVENT.as_val() as u8
+    }
+    fn name(&self) -> &'static str {
+        "UnknownEventDecoder"
+    }
 
     fn decode(
         &self,
@@ -62,8 +65,12 @@ impl EventDecoder for UnknownEventDecoder {
 pub struct StartV3EventDecoder;
 
 impl EventDecoder for StartV3EventDecoder {
-    fn event_type(&self) -> u8 { LogEventType::START_EVENT_V3.as_val() as u8 }
-    fn name(&self) -> &'static str { "StartV3EventDecoder" }
+    fn event_type(&self) -> u8 {
+        LogEventType::START_EVENT_V3.as_val() as u8
+    }
+    fn name(&self) -> &'static str {
+        "StartV3EventDecoder"
+    }
 
     fn decode(
         &self,
@@ -83,9 +90,15 @@ impl EventDecoder for StartV3EventDecoder {
 pub struct QueryEventDecoder;
 
 impl EventDecoder for QueryEventDecoder {
-    fn event_type(&self) -> u8 { LogEventType::QUERY_EVENT.as_u8() }
-    fn name(&self) -> &'static str { "QueryEventDecoder" }
-    fn priority(&self) -> DecoderPriority { DecoderPriority::High }
+    fn event_type(&self) -> u8 {
+        LogEventType::QUERY_EVENT.as_u8()
+    }
+    fn name(&self) -> &'static str {
+        "QueryEventDecoder"
+    }
+    fn priority(&self) -> DecoderPriority {
+        DecoderPriority::High
+    }
 
     fn decode(
         &self,
@@ -105,8 +118,12 @@ impl EventDecoder for QueryEventDecoder {
 pub struct StopEventDecoder;
 
 impl EventDecoder for StopEventDecoder {
-    fn event_type(&self) -> u8 { LogEventType::STOP_EVENT.as_u8() }
-    fn name(&self) -> &'static str { "StopEventDecoder" }
+    fn event_type(&self) -> u8 {
+        LogEventType::STOP_EVENT.as_u8()
+    }
+    fn name(&self) -> &'static str {
+        "StopEventDecoder"
+    }
 
     fn decode(
         &self,
@@ -126,9 +143,15 @@ impl EventDecoder for StopEventDecoder {
 pub struct RotateEventDecoder;
 
 impl EventDecoder for RotateEventDecoder {
-    fn event_type(&self) -> u8 { LogEventType::ROTATE_EVENT.as_u8() }
-    fn name(&self) -> &'static str { "RotateEventDecoder" }
-    fn priority(&self) -> DecoderPriority { DecoderPriority::High }
+    fn event_type(&self) -> u8 {
+        LogEventType::ROTATE_EVENT.as_u8()
+    }
+    fn name(&self) -> &'static str {
+        "RotateEventDecoder"
+    }
+    fn priority(&self) -> DecoderPriority {
+        DecoderPriority::High
+    }
 
     fn decode(
         &self,
@@ -148,8 +171,12 @@ impl EventDecoder for RotateEventDecoder {
 pub struct IntVarEventDecoder;
 
 impl EventDecoder for IntVarEventDecoder {
-    fn event_type(&self) -> u8 { LogEventType::INTVAR_EVENT.as_u8() }
-    fn name(&self) -> &'static str { "IntVarEventDecoder" }
+    fn event_type(&self) -> u8 {
+        LogEventType::INTVAR_EVENT.as_u8()
+    }
+    fn name(&self) -> &'static str {
+        "IntVarEventDecoder"
+    }
 
     fn decode(
         &self,
@@ -169,9 +196,15 @@ impl EventDecoder for IntVarEventDecoder {
 pub struct TableMapEventDecoder;
 
 impl EventDecoder for TableMapEventDecoder {
-    fn event_type(&self) -> u8 { LogEventType::TABLE_MAP_EVENT.as_u8() }
-    fn name(&self) -> &'static str { "TableMapEventDecoder" }
-    fn priority(&self) -> DecoderPriority { DecoderPriority::Critical }
+    fn event_type(&self) -> u8 {
+        LogEventType::TABLE_MAP_EVENT.as_u8()
+    }
+    fn name(&self) -> &'static str {
+        "TableMapEventDecoder"
+    }
+    fn priority(&self) -> DecoderPriority {
+        DecoderPriority::Critical
+    }
 
     fn decode(
         &self,
@@ -191,13 +224,20 @@ impl EventDecoder for TableMapEventDecoder {
 pub struct WriteRowsEventDecoder;
 
 impl EventDecoder for WriteRowsEventDecoder {
-    fn event_type(&self) -> u8 { LogEventType::WRITE_ROWS_EVENT.as_u8() }
-    fn name(&self) -> &'static str { "WriteRowsEventDecoder" }
-    fn priority(&self) -> DecoderPriority { DecoderPriority::High }
+    fn event_type(&self) -> u8 {
+        LogEventType::WRITE_ROWS_EVENT.as_u8()
+    }
+    fn name(&self) -> &'static str {
+        "WriteRowsEventDecoder"
+    }
+    fn priority(&self) -> DecoderPriority {
+        DecoderPriority::High
+    }
 
     fn can_decode(&self, event_type: u8, data: &[u8]) -> bool {
-        (event_type == LogEventType::WRITE_ROWS_EVENT.as_u8() || 
-         event_type == LogEventType::WRITE_ROWS_EVENT_V1.as_u8()) && !data.is_empty()
+        (event_type == LogEventType::WRITE_ROWS_EVENT.as_u8()
+            || event_type == LogEventType::WRITE_ROWS_EVENT_V1.as_u8())
+            && !data.is_empty()
     }
 
     fn decode(
@@ -218,13 +258,20 @@ impl EventDecoder for WriteRowsEventDecoder {
 pub struct UpdateRowsEventDecoder;
 
 impl EventDecoder for UpdateRowsEventDecoder {
-    fn event_type(&self) -> u8 { LogEventType::UPDATE_ROWS_EVENT.as_u8() }
-    fn name(&self) -> &'static str { "UpdateRowsEventDecoder" }
-    fn priority(&self) -> DecoderPriority { DecoderPriority::High }
+    fn event_type(&self) -> u8 {
+        LogEventType::UPDATE_ROWS_EVENT.as_u8()
+    }
+    fn name(&self) -> &'static str {
+        "UpdateRowsEventDecoder"
+    }
+    fn priority(&self) -> DecoderPriority {
+        DecoderPriority::High
+    }
 
     fn can_decode(&self, event_type: u8, data: &[u8]) -> bool {
-        (event_type == LogEventType::UPDATE_ROWS_EVENT.as_u8() || 
-         event_type == LogEventType::UPDATE_ROWS_EVENT_V1.as_u8()) && !data.is_empty()
+        (event_type == LogEventType::UPDATE_ROWS_EVENT.as_u8()
+            || event_type == LogEventType::UPDATE_ROWS_EVENT_V1.as_u8())
+            && !data.is_empty()
     }
 
     fn decode(
@@ -245,13 +292,20 @@ impl EventDecoder for UpdateRowsEventDecoder {
 pub struct DeleteRowsEventDecoder;
 
 impl EventDecoder for DeleteRowsEventDecoder {
-    fn event_type(&self) -> u8 { LogEventType::DELETE_ROWS_EVENT.as_u8() }
-    fn name(&self) -> &'static str { "DeleteRowsEventDecoder" }
-    fn priority(&self) -> DecoderPriority { DecoderPriority::High }
+    fn event_type(&self) -> u8 {
+        LogEventType::DELETE_ROWS_EVENT.as_u8()
+    }
+    fn name(&self) -> &'static str {
+        "DeleteRowsEventDecoder"
+    }
+    fn priority(&self) -> DecoderPriority {
+        DecoderPriority::High
+    }
 
     fn can_decode(&self, event_type: u8, data: &[u8]) -> bool {
-        (event_type == LogEventType::DELETE_ROWS_EVENT.as_u8() || 
-         event_type == LogEventType::DELETE_ROWS_EVENT_V1.as_u8()) && !data.is_empty()
+        (event_type == LogEventType::DELETE_ROWS_EVENT.as_u8()
+            || event_type == LogEventType::DELETE_ROWS_EVENT_V1.as_u8())
+            && !data.is_empty()
     }
 
     fn decode(
@@ -272,9 +326,15 @@ impl EventDecoder for DeleteRowsEventDecoder {
 pub struct GtidLogEventDecoder;
 
 impl EventDecoder for GtidLogEventDecoder {
-    fn event_type(&self) -> u8 { LogEventType::GTID_LOG_EVENT.as_u8() }
-    fn name(&self) -> &'static str { "GtidLogEventDecoder" }
-    fn priority(&self) -> DecoderPriority { DecoderPriority::Critical }
+    fn event_type(&self) -> u8 {
+        LogEventType::GTID_LOG_EVENT.as_u8()
+    }
+    fn name(&self) -> &'static str {
+        "GtidLogEventDecoder"
+    }
+    fn priority(&self) -> DecoderPriority {
+        DecoderPriority::Critical
+    }
 
     fn decode(
         &self,
@@ -294,9 +354,15 @@ impl EventDecoder for GtidLogEventDecoder {
 pub struct AnonymousGtidLogEventDecoder;
 
 impl EventDecoder for AnonymousGtidLogEventDecoder {
-    fn event_type(&self) -> u8 { LogEventType::ANONYMOUS_GTID_LOG_EVENT.as_u8() }
-    fn name(&self) -> &'static str { "AnonymousGtidLogEventDecoder" }
-    fn priority(&self) -> DecoderPriority { DecoderPriority::Critical }
+    fn event_type(&self) -> u8 {
+        LogEventType::ANONYMOUS_GTID_LOG_EVENT.as_u8()
+    }
+    fn name(&self) -> &'static str {
+        "AnonymousGtidLogEventDecoder"
+    }
+    fn priority(&self) -> DecoderPriority {
+        DecoderPriority::Critical
+    }
 
     fn decode(
         &self,
@@ -306,7 +372,8 @@ impl EventDecoder for AnonymousGtidLogEventDecoder {
         table_map: Option<&HashMap<u64, TableMapEvent>>,
         _table_cache_manager: Option<&TableCacheManager>,
     ) -> Result<BinlogEvent, ReError> {
-        let anonymous_event = AnonymousGtidLogEvent::parse(cursor, header, context, table_map, None)?;
+        let anonymous_event =
+            AnonymousGtidLogEvent::parse(cursor, header, context, table_map, None)?;
         Ok(BinlogEvent::AnonymousGtidLog(anonymous_event.gtid_event))
     }
 }
@@ -316,9 +383,15 @@ impl EventDecoder for AnonymousGtidLogEventDecoder {
 pub struct PreviousGtidsLogEventDecoder;
 
 impl EventDecoder for PreviousGtidsLogEventDecoder {
-    fn event_type(&self) -> u8 { LogEventType::PREVIOUS_GTIDS_LOG_EVENT.as_u8() }
-    fn name(&self) -> &'static str { "PreviousGtidsLogEventDecoder" }
-    fn priority(&self) -> DecoderPriority { DecoderPriority::High }
+    fn event_type(&self) -> u8 {
+        LogEventType::PREVIOUS_GTIDS_LOG_EVENT.as_u8()
+    }
+    fn name(&self) -> &'static str {
+        "PreviousGtidsLogEventDecoder"
+    }
+    fn priority(&self) -> DecoderPriority {
+        DecoderPriority::High
+    }
 
     fn decode(
         &self,
@@ -338,9 +411,15 @@ impl EventDecoder for PreviousGtidsLogEventDecoder {
 pub struct FormatDescriptionEventDecoder;
 
 impl EventDecoder for FormatDescriptionEventDecoder {
-    fn event_type(&self) -> u8 { LogEventType::FORMAT_DESCRIPTION_EVENT.as_u8() }
-    fn name(&self) -> &'static str { "FormatDescriptionEventDecoder" }
-    fn priority(&self) -> DecoderPriority { DecoderPriority::Critical }
+    fn event_type(&self) -> u8 {
+        LogEventType::FORMAT_DESCRIPTION_EVENT.as_u8()
+    }
+    fn name(&self) -> &'static str {
+        "FormatDescriptionEventDecoder"
+    }
+    fn priority(&self) -> DecoderPriority {
+        DecoderPriority::Critical
+    }
 
     fn decode(
         &self,
@@ -360,9 +439,15 @@ impl EventDecoder for FormatDescriptionEventDecoder {
 pub struct XidLogEventDecoder;
 
 impl EventDecoder for XidLogEventDecoder {
-    fn event_type(&self) -> u8 { LogEventType::XID_EVENT.as_u8() }
-    fn name(&self) -> &'static str { "XidLogEventDecoder" }
-    fn priority(&self) -> DecoderPriority { DecoderPriority::High }
+    fn event_type(&self) -> u8 {
+        LogEventType::XID_EVENT.as_u8()
+    }
+    fn name(&self) -> &'static str {
+        "XidLogEventDecoder"
+    }
+    fn priority(&self) -> DecoderPriority {
+        DecoderPriority::High
+    }
 
     fn decode(
         &self,
@@ -382,8 +467,12 @@ impl EventDecoder for XidLogEventDecoder {
 pub struct RandEventDecoder;
 
 impl EventDecoder for RandEventDecoder {
-    fn event_type(&self) -> u8 { LogEventType::RAND_EVENT.as_u8() }
-    fn name(&self) -> &'static str { "RandEventDecoder" }
+    fn event_type(&self) -> u8 {
+        LogEventType::RAND_EVENT.as_u8()
+    }
+    fn name(&self) -> &'static str {
+        "RandEventDecoder"
+    }
 
     fn decode(
         &self,
@@ -395,8 +484,10 @@ impl EventDecoder for RandEventDecoder {
     ) -> Result<BinlogEvent, ReError> {
         let remaining_bytes = cursor.get_ref().len() - cursor.position() as usize;
         let mut buffer = vec![0u8; remaining_bytes];
-        cursor.read_exact(&mut buffer).map_err(|e| ReError::IoError(e))?;
-        
+        cursor
+            .read_exact(&mut buffer)
+            .map_err(|e| ReError::IoError(e))?;
+
         let result = parse_rand(&buffer, header);
         match result {
             Ok((_, event)) => Ok(event),
@@ -404,7 +495,7 @@ impl EventDecoder for RandEventDecoder {
                 message: format!("Failed to parse RAND event: {:?}", e),
                 context: ErrorContext::new().with_operation("parse_rand".to_string()),
                 source: None,
-            })
+            }),
         }
     }
 }
@@ -414,8 +505,12 @@ impl EventDecoder for RandEventDecoder {
 pub struct UserVarEventDecoder;
 
 impl EventDecoder for UserVarEventDecoder {
-    fn event_type(&self) -> u8 { LogEventType::USER_VAR_EVENT.as_u8() }
-    fn name(&self) -> &'static str { "UserVarEventDecoder" }
+    fn event_type(&self) -> u8 {
+        LogEventType::USER_VAR_EVENT.as_u8()
+    }
+    fn name(&self) -> &'static str {
+        "UserVarEventDecoder"
+    }
 
     fn decode(
         &self,
@@ -435,8 +530,12 @@ impl EventDecoder for UserVarEventDecoder {
 pub struct BeginLoadQueryEventDecoder;
 
 impl EventDecoder for BeginLoadQueryEventDecoder {
-    fn event_type(&self) -> u8 { LogEventType::BEGIN_LOAD_QUERY_EVENT.as_u8() }
-    fn name(&self) -> &'static str { "BeginLoadQueryEventDecoder" }
+    fn event_type(&self) -> u8 {
+        LogEventType::BEGIN_LOAD_QUERY_EVENT.as_u8()
+    }
+    fn name(&self) -> &'static str {
+        "BeginLoadQueryEventDecoder"
+    }
 
     fn decode(
         &self,
@@ -448,8 +547,10 @@ impl EventDecoder for BeginLoadQueryEventDecoder {
     ) -> Result<BinlogEvent, ReError> {
         let remaining_bytes = cursor.get_ref().len() - cursor.position() as usize;
         let mut buffer = vec![0u8; remaining_bytes];
-        cursor.read_exact(&mut buffer).map_err(|e| ReError::IoError(e))?;
-        
+        cursor
+            .read_exact(&mut buffer)
+            .map_err(|e| ReError::IoError(e))?;
+
         let result = parse_begin_load_query(&buffer, header);
         match result {
             Ok((_, event)) => Ok(event),
@@ -457,7 +558,7 @@ impl EventDecoder for BeginLoadQueryEventDecoder {
                 message: format!("Failed to parse BEGIN_LOAD_QUERY event: {:?}", e),
                 context: ErrorContext::new().with_operation("parse_begin_load_query".to_string()),
                 source: None,
-            })
+            }),
         }
     }
 }
@@ -467,8 +568,12 @@ impl EventDecoder for BeginLoadQueryEventDecoder {
 pub struct ExecuteLoadQueryEventDecoder;
 
 impl EventDecoder for ExecuteLoadQueryEventDecoder {
-    fn event_type(&self) -> u8 { LogEventType::EXECUTE_LOAD_QUERY_EVENT.as_u8() }
-    fn name(&self) -> &'static str { "ExecuteLoadQueryEventDecoder" }
+    fn event_type(&self) -> u8 {
+        LogEventType::EXECUTE_LOAD_QUERY_EVENT.as_u8()
+    }
+    fn name(&self) -> &'static str {
+        "ExecuteLoadQueryEventDecoder"
+    }
 
     fn decode(
         &self,
@@ -480,8 +585,10 @@ impl EventDecoder for ExecuteLoadQueryEventDecoder {
     ) -> Result<BinlogEvent, ReError> {
         let remaining_bytes = cursor.get_ref().len() - cursor.position() as usize;
         let mut buffer = vec![0u8; remaining_bytes];
-        cursor.read_exact(&mut buffer).map_err(|e| ReError::IoError(e))?;
-        
+        cursor
+            .read_exact(&mut buffer)
+            .map_err(|e| ReError::IoError(e))?;
+
         let result = parse_execute_load_query(&buffer, header);
         match result {
             Ok((_, event)) => Ok(event),
@@ -489,7 +596,7 @@ impl EventDecoder for ExecuteLoadQueryEventDecoder {
                 message: format!("Failed to parse EXECUTE_LOAD_QUERY event: {:?}", e),
                 context: ErrorContext::new().with_operation("parse_execute_load_query".to_string()),
                 source: None,
-            })
+            }),
         }
     }
 }
@@ -499,8 +606,12 @@ impl EventDecoder for ExecuteLoadQueryEventDecoder {
 pub struct RowsQueryLogEventDecoder;
 
 impl EventDecoder for RowsQueryLogEventDecoder {
-    fn event_type(&self) -> u8 { LogEventType::ROWS_QUERY_LOG_EVENT.as_u8() }
-    fn name(&self) -> &'static str { "RowsQueryLogEventDecoder" }
+    fn event_type(&self) -> u8 {
+        LogEventType::ROWS_QUERY_LOG_EVENT.as_u8()
+    }
+    fn name(&self) -> &'static str {
+        "RowsQueryLogEventDecoder"
+    }
 
     fn decode(
         &self,
@@ -512,8 +623,10 @@ impl EventDecoder for RowsQueryLogEventDecoder {
     ) -> Result<BinlogEvent, ReError> {
         let remaining_bytes = cursor.get_ref().len() - cursor.position() as usize;
         let mut buffer = vec![0u8; remaining_bytes];
-        cursor.read_exact(&mut buffer).map_err(|e| ReError::IoError(e))?;
-        
+        cursor
+            .read_exact(&mut buffer)
+            .map_err(|e| ReError::IoError(e))?;
+
         let result = parse_row_query(&buffer, header);
         match result {
             Ok((_, event)) => Ok(event),
@@ -521,7 +634,7 @@ impl EventDecoder for RowsQueryLogEventDecoder {
                 message: format!("Failed to parse ROWS_QUERY event: {:?}", e),
                 context: ErrorContext::new().with_operation("parse_rows_query".to_string()),
                 source: None,
-            })
+            }),
         }
     }
 }
@@ -535,8 +648,12 @@ impl EventDecoder for RowsQueryLogEventDecoder {
 pub struct HeartbeatLogEventDecoder;
 
 impl EventDecoder for HeartbeatLogEventDecoder {
-    fn event_type(&self) -> u8 { LogEventType::HEARTBEAT_LOG_EVENT.as_u8() }
-    fn name(&self) -> &'static str { "HeartbeatLogEventDecoder" }
+    fn event_type(&self) -> u8 {
+        LogEventType::HEARTBEAT_LOG_EVENT.as_u8()
+    }
+    fn name(&self) -> &'static str {
+        "HeartbeatLogEventDecoder"
+    }
 
     fn decode(
         &self,
@@ -554,7 +671,9 @@ impl EventDecoder for HeartbeatLogEventDecoder {
 }
 
 /// Function to register all standard decoders
-pub fn register_standard_decoders(registry: &crate::decoder::event_decoder_registry::EventDecoderRegistry) -> Result<(), ReError> {
+pub fn register_standard_decoders(
+    registry: &crate::decoder::event_decoder_registry::EventDecoderRegistry,
+) -> Result<(), ReError> {
     // Register all standard event decoders
     registry.register_decoder(Box::new(UnknownEventDecoder))?;
     registry.register_decoder(Box::new(StartV3EventDecoder))?;
@@ -571,7 +690,7 @@ pub fn register_standard_decoders(registry: &crate::decoder::event_decoder_regis
     registry.register_decoder(Box::new(PreviousGtidsLogEventDecoder))?;
     registry.register_decoder(Box::new(FormatDescriptionEventDecoder))?;
     registry.register_decoder(Box::new(XidLogEventDecoder))?;
-    
+
     // Register additional event decoders
     registry.register_decoder(Box::new(RandEventDecoder))?;
     registry.register_decoder(Box::new(UserVarEventDecoder))?;

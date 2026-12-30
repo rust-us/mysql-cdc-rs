@@ -1,6 +1,6 @@
-use std::fmt;
-use serde::Serialize;
 use crate::alias::mysql::gtid::uuid::Uuid;
+use serde::Serialize;
+use std::fmt;
 
 /// MySQL 5.6+ representation of Gtid.
 #[derive(Debug, Serialize, Clone)]

@@ -1,11 +1,11 @@
 use std::fmt::Debug;
-use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
 
 use binlog::binlog_server::BinlogServer;
 use common::config::BinlogConfig;
-use common::err::CResult;
 use common::err::decode_error::ReError;
+use common::err::CResult;
 use common::server::Server;
 use connection::binlog::binlog_subscribe::BinlogSubscribe;
 use relay_log::checkpoint::{BinlogPosition, CheckpointManager};
@@ -34,7 +34,11 @@ pub struct CliClient {
 }
 
 impl CliClient {
-    pub fn new(cli_options: CliOptions, binlog_config: BinlogConfig, storage_config: StorageConfig) -> Self {
+    pub fn new(
+        cli_options: CliOptions,
+        binlog_config: BinlogConfig,
+        storage_config: StorageConfig,
+    ) -> Self {
         let binlog_server = BinlogServer::new();
         let binlog_subscribe = BinlogSubscribe::new(
             cli_options.is_debug(),
@@ -81,8 +85,12 @@ impl CliClient {
         if self.cli_options.resume_enabled() {
             match checkpoint_manager.load() {
                 Ok(Some(cp)) => {
-                    println!("resume from checkpoint: {}@{} (updated_at={})",
-                             cp.file_name(), cp.position(), cp.updated_at_ms());
+                    println!(
+                        "resume from checkpoint: {}@{} (updated_at={})",
+                        cp.file_name(),
+                        cp.position(),
+                        cp.updated_at_ms()
+                    );
                     self.binlog_subscribe
                         .set_start_position(cp.file_name().to_string(), cp.position());
                 }
@@ -90,7 +98,10 @@ impl CliClient {
                     println!("no checkpoint found, start from configured position");
                 }
                 Err(e) => {
-                    eprintln!("load checkpoint failed: {}, start from configured position", e);
+                    eprintln!(
+                        "load checkpoint failed: {}, start from configured position",
+                        e
+                    );
                 }
             }
         }
@@ -99,8 +110,12 @@ impl CliClient {
         self.binlog_subscribe.setup_and_connect()?;
 
         let log_pos = self.binlog_subscribe.get_log_position();
-        println!("load_read_ptr: [{}], pos {} in {}",
-                 self.binlog_subscribe.load_read_ptr(), log_pos.get_position(), log_pos.get_file_name());
+        println!(
+            "load_read_ptr: [{}], pos {} in {}",
+            self.binlog_subscribe.load_read_ptr(),
+            log_pos.get_position(),
+            log_pos.get_file_name()
+        );
 
         // 构建中继日志处理管线
         let mut pipeline = RelayLogPipeline::new(
@@ -111,15 +126,20 @@ impl CliClient {
 
         if self.cli_options.checkpoint_enabled() {
             let interval = self.cli_options.get_checkpoint_interval();
-            println!("checkpoint enabled, interval={} events, file: {:?}",
-                     interval, checkpoint_manager.path());
+            println!(
+                "checkpoint enabled, interval={} events, file: {:?}",
+                interval,
+                checkpoint_manager.path()
+            );
             pipeline.set_checkpoint_manager(checkpoint_manager, interval);
         }
 
         // 采集并逐条送入管线(背压由 forward_events 的批次处理 + 管线有界队列共同保证)
         let stop = Arc::clone(&self.stop);
         self.binlog_subscribe
-            .forward_events(stop, |event, position| pipeline.push(event, BinlogPosition::from(&position)))?;
+            .forward_events(stop, |event, position| {
+                pipeline.push(event, BinlogPosition::from(&position))
+            })?;
 
         // 收尾: 处理剩余事件、刷写下游并落盘位点
         pipeline.flush()?;

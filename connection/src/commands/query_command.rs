@@ -1,7 +1,7 @@
+use crate::commands::command::CommandType;
+use byteorder::WriteBytesExt;
 use std::io;
 use std::io::{Cursor, Write};
-use byteorder::WriteBytesExt;
-use crate::commands::command::CommandType;
 
 pub struct QueryCommand {
     pub sql: String,

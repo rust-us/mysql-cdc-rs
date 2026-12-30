@@ -1,4 +1,3 @@
-
 #[derive(Clone, PartialEq)]
 pub struct RowString {
     values: Vec<Option<String>>,
@@ -22,12 +21,9 @@ pub struct RowString {
 // }
 
 impl RowString {
-
     /// Creates `Row` from values and columns.
     pub fn new_row(values: Vec<Option<String>>) -> Self {
-        RowString {
-            values,
-        }
+        RowString { values }
     }
 
     /// Returns length of a row.
@@ -44,5 +40,4 @@ impl RowString {
     pub fn as_slice(&self) -> &[Option<String>] {
         self.values.as_slice()
     }
-
 }

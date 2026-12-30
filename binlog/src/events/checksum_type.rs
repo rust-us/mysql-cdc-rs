@@ -1,5 +1,5 @@
-use serde::Serialize;
 use common::err::decode_error::ReError;
+use serde::Serialize;
 
 /// checksum_alg size， 1 byte
 pub const BINLOG_CHECKSUM_ALG_DESC_LEN: u8 = 1;
@@ -16,8 +16,8 @@ pub const BINLOG_CHECKSUM_ALG_ENUM_END: u8 = 2;
 /// special value to tag undetermined yet checksum
 pub const BINLOG_CHECKSUM_ALG_UNDEF: u8 = 255;
 
-
-#[repr(u8)] /// Checksum type used in a binlog file.
+#[repr(u8)]
+/// Checksum type used in a binlog file.
 #[derive(Debug, Serialize, PartialEq, Eq, Clone)]
 pub enum ChecksumType {
     /// Checksum is disabled.

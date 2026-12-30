@@ -1,7 +1,7 @@
+use crate::web_error::WResult;
+use serde::{Deserialize, Serialize};
 use serde_json::{from_str, Error};
 use std::collections::HashMap;
-use serde::{Deserialize, Serialize};
-use crate::web_error::WResult;
 
 #[derive(Debug, Serialize, Deserialize)]
 pub struct WSEvent {
@@ -28,7 +28,7 @@ impl WSEvent {
             return Ok(WSEvent::default());
         }
 
-        let c:Result<Self, Error> = from_str(&msg);
+        let c: Result<Self, Error> = from_str(&msg);
 
         return match c {
             Ok(event) => {
@@ -38,22 +38,16 @@ impl WSEvent {
                 // }
 
                 Ok(event)
-            },
-            Err(e) => {
-                Err(e.into())
-            },
-        }
+            }
+            Err(e) => Err(e.into()),
+        };
     }
 
     pub fn is_empty(&self) -> bool {
         return match self.empty {
-            None => {
-                true
-            }
-            Some(r) => {
-                r
-            }
-        }
+            None => true,
+            Some(r) => r,
+        };
     }
 
     pub fn get_action(&self) -> i16 {

@@ -1,14 +1,14 @@
-use std::io;
-use std::io::{Cursor, Read};
-use std::sync::{Arc, Mutex};
-use byteorder::ReadBytesExt;
-use serde::Serialize;
-use common::err::decode_error::ReError;
-use common::binlog::column::column_type::SrcColumnType;
-use crate::events::protocol::table_map_event::{ColumnInfo, get_real_type};
+use crate::events::protocol::table_map_event::{get_real_type, ColumnInfo};
 use crate::metadata::default_charset::DefaultCharset;
 use crate::metadata::metadata_type::MetadataType;
 use crate::utils::{read_len_enc_num, read_len_enc_str_with_cursor};
+use byteorder::ReadBytesExt;
+use common::binlog::column::column_type::SrcColumnType;
+use common::err::decode_error::ReError;
+use serde::Serialize;
+use std::io;
+use std::io::{Cursor, Read};
+use std::sync::{Arc, Mutex};
 
 /// Contains metadata for table columns.
 ///
@@ -55,25 +55,26 @@ pub struct TableMetadata {
 impl Default for TableMetadata {
     fn default() -> Self {
         TableMetadata::new(
-            None, None, None, None, None, None, None, None, None, None, None, None
+            None, None, None, None, None, None, None, None, None, None, None, None,
         )
     }
 }
 
 impl TableMetadata {
-    pub fn new(signedness: Option<Vec<bool>>,
-               default_charset: Option<DefaultCharset>,
-               column_charsets: Option<Vec<u32>>,
-               column_names: Option<Vec<String>>,
-               set_string_values: Option<Vec<Vec<String>>>,
-               enum_string_values: Option<Vec<Vec<String>>>,
-               geometry_types: Option<Vec<u32>>,
-               simple_primary_keys: Option<Vec<u32>>,
-               primary_keys_with_prefix: Option<Vec<(u32, u32)>>,
-               enum_and_set_default_charset: Option<DefaultCharset>,
-               enum_and_set_column_charsets: Option<Vec<u32>>,
-               column_visibility: Option<Vec<bool>>) -> Self {
-
+    pub fn new(
+        signedness: Option<Vec<bool>>,
+        default_charset: Option<DefaultCharset>,
+        column_charsets: Option<Vec<u32>>,
+        column_names: Option<Vec<String>>,
+        set_string_values: Option<Vec<Vec<String>>>,
+        enum_string_values: Option<Vec<Vec<String>>>,
+        geometry_types: Option<Vec<u32>>,
+        simple_primary_keys: Option<Vec<u32>>,
+        primary_keys_with_prefix: Option<Vec<(u32, u32)>>,
+        enum_and_set_default_charset: Option<DefaultCharset>,
+        enum_and_set_column_charsets: Option<Vec<u32>>,
+        column_visibility: Option<Vec<bool>>,
+    ) -> Self {
         TableMetadata {
             signedness,
             default_charset,
@@ -90,8 +91,11 @@ impl TableMetadata {
         }
     }
 
-    pub fn read_extra_metadata(cursor: &mut Cursor<&[u8]>, column_types: &[u8], shard_column_info_maps: Arc<Mutex<&mut Vec<ColumnInfo>>>)
-        -> Result<Self, ReError> {
+    pub fn read_extra_metadata(
+        cursor: &mut Cursor<&[u8]>,
+        column_types: &[u8],
+        shard_column_info_maps: Arc<Mutex<&mut Vec<ColumnInfo>>>,
+    ) -> Result<Self, ReError> {
         let mut signedness = None;
         let mut default_charset = None;
         let mut column_charsets = None;
@@ -120,48 +124,85 @@ impl TableMetadata {
             match metadata_type {
                 MetadataType::Signedness => {
                     let numeric_count = get_numeric_column_count(column_types)?;
-                    signedness = Some(read_bitmap_reverted(&mut buffer, numeric_count, metadata_type, shard_column_info_maps.clone())?);
+                    signedness = Some(read_bitmap_reverted(
+                        &mut buffer,
+                        numeric_count,
+                        metadata_type,
+                        shard_column_info_maps.clone(),
+                    )?);
                 }
                 MetadataType::DefaultCharset => {
                     default_charset = Some(parse_default_charser(&mut buffer, metadata_type)?);
                 }
                 MetadataType::ColumnCharset => {
                     // parse_column_charset
-                    column_charsets = Some(parse_int_array(&mut buffer, metadata_type,  None)?);
+                    column_charsets = Some(parse_int_array(&mut buffer, metadata_type, None)?);
                 }
                 MetadataType::ColumnName => {
                     // set @@global.binlog_row_metadata='FULL'
                     // 主要是补充列名相关信息
                     exist_optional_meta_data = true;
-                    column_names = Some(parse_string_array(&mut buffer, metadata_type, shard_column_info_maps.clone())?);
+                    column_names = Some(parse_string_array(
+                        &mut buffer,
+                        metadata_type,
+                        shard_column_info_maps.clone(),
+                    )?);
                 }
                 MetadataType::SetStrValue => {
-                    set_string_values = Some(parse_type_values(&mut buffer, metadata_type, true, shard_column_info_maps.clone())?);
+                    set_string_values = Some(parse_type_values(
+                        &mut buffer,
+                        metadata_type,
+                        true,
+                        shard_column_info_maps.clone(),
+                    )?);
                 }
                 MetadataType::EnumStrValue => {
-                    enum_string_values = Some(parse_type_values(&mut buffer, metadata_type, false, shard_column_info_maps.clone())?);
+                    enum_string_values = Some(parse_type_values(
+                        &mut buffer,
+                        metadata_type,
+                        false,
+                        shard_column_info_maps.clone(),
+                    )?);
                 }
                 MetadataType::GeometryType => {
-                    geometry_types = Some(parse_int_array(&mut buffer, metadata_type, Some(shard_column_info_maps.clone()))?);
+                    geometry_types = Some(parse_int_array(
+                        &mut buffer,
+                        metadata_type,
+                        Some(shard_column_info_maps.clone()),
+                    )?);
                 }
                 MetadataType::SimplePrimaryKey => {
                     // stores primary key's column information extracted from field.
                     // Each column has an index and a prefix which are stored as a unit_pair.
                     // prefix is always 0 for SIMPLE_PRIMARY_KEY field.
-                    simple_primary_keys = Some(parse_int_array(&mut buffer, metadata_type, Some(shard_column_info_maps.clone()))?);
+                    simple_primary_keys = Some(parse_int_array(
+                        &mut buffer,
+                        metadata_type,
+                        Some(shard_column_info_maps.clone()),
+                    )?);
                 }
                 MetadataType::PrimaryKeyWithPrefix => {
-                    primary_keys_with_prefix = Some(parse_int_map(&mut buffer, metadata_type, Some(shard_column_info_maps.clone()))?);
+                    primary_keys_with_prefix = Some(parse_int_map(
+                        &mut buffer,
+                        metadata_type,
+                        Some(shard_column_info_maps.clone()),
+                    )?);
                 }
                 MetadataType::EnumAndSetDefaultCharset => {
-                    enum_and_set_default_charset = Some(parse_default_charser(&mut buffer, metadata_type)?);
+                    enum_and_set_default_charset =
+                        Some(parse_default_charser(&mut buffer, metadata_type)?);
                 }
                 MetadataType::EnumAndSetColumnCharset => {
-                    enum_and_set_column_charsets = Some(parse_int_array(&mut buffer, metadata_type, None)?);
+                    enum_and_set_column_charsets =
+                        Some(parse_int_array(&mut buffer, metadata_type, None)?);
                 }
                 MetadataType::ColumnVisibility => {
-                    column_visibility =
-                        Some(read_bitmap_reverted(&mut buffer, column_types.len(), metadata_type, shard_column_info_maps.clone())?);
+                    column_visibility = Some(read_bitmap_reverted(
+                        &mut buffer,
+                        column_types.len(),
+                        metadata_type,
+                        shard_column_info_maps.clone(),
+                    )?);
                 }
             }
         }
@@ -169,7 +210,8 @@ impl TableMetadata {
         if exist_optional_meta_data && default_charset.is_some() {
             let default_charset_ins: DefaultCharset = default_charset.clone().unwrap();
             /* col_index,col_charset */
-            let default_charset_collations_pair : Vec<(u32, u32)> = default_charset_ins.charset_collations_pair;
+            let default_charset_collations_pair: Vec<(u32, u32)> =
+                default_charset_ins.charset_collations_pair;
 
             let mut index = 0usize;
             let mut char_col_index = 0u32;
@@ -184,9 +226,11 @@ impl TableMetadata {
                 let real_type = get_real_type(cloumn_type, cloumn_meta);
                 if is_character_type(real_type) {
                     if default_charset_collations_pair.len() > 0 {
-                        let (col_index, col_charset) = default_charset_collations_pair.get(index).unwrap();
+                        let (col_index, col_charset) =
+                            default_charset_collations_pair.get(index).unwrap();
                         if index < default_charset_collations_pair.len()
-                            && &char_col_index == col_index {
+                            && &char_col_index == col_index
+                        {
                             cs = *col_charset as u8;
                         } else {
                             cs = default_charset_ins.default_charset as u8;
@@ -194,7 +238,12 @@ impl TableMetadata {
 
                         char_col_index += 1;
                     } else if column_charsets.is_some() {
-                        cs = column_charsets.clone().unwrap().get(index).cloned().unwrap() as u8;
+                        cs = column_charsets
+                            .clone()
+                            .unwrap()
+                            .get(index)
+                            .cloned()
+                            .unwrap() as u8;
                         index += 1;
                     }
                     column_info_maps.get_mut(i).unwrap().set_charset(cs);
@@ -222,10 +271,10 @@ impl TableMetadata {
 /// 是否为字符串列
 fn is_character_type(column_type: u8) -> bool {
     match SrcColumnType::try_from(column_type).unwrap() {
-        SrcColumnType::VarChar |
-        SrcColumnType::Blob |
-        SrcColumnType::VarString |
-        SrcColumnType::String => true,
+        SrcColumnType::VarChar
+        | SrcColumnType::Blob
+        | SrcColumnType::VarString
+        | SrcColumnType::String => true,
         _ => false,
     }
 }
@@ -233,14 +282,14 @@ fn is_character_type(column_type: u8) -> bool {
 /// 是否为数字列
 fn is_numeric_type(column_type: u8) -> bool {
     match SrcColumnType::try_from(column_type).unwrap() {
-        SrcColumnType::Tiny |
-        SrcColumnType::Short |
-        SrcColumnType::Int24 |
-        SrcColumnType::Long |
-        SrcColumnType::LongLong |
-        SrcColumnType::Float |
-        SrcColumnType::Double |
-        SrcColumnType::NewDecimal => true,
+        SrcColumnType::Tiny
+        | SrcColumnType::Short
+        | SrcColumnType::Int24
+        | SrcColumnType::Long
+        | SrcColumnType::LongLong
+        | SrcColumnType::Float
+        | SrcColumnType::Double
+        | SrcColumnType::NewDecimal => true,
         _ => false,
     }
 }
@@ -259,9 +308,12 @@ fn get_numeric_column_count(column_types: &[u8]) -> Result<usize, ReError> {
 }
 
 /// stores the signedness flags extracted from field
-fn read_bitmap_reverted(cursor: &mut Cursor<&[u8]>, bits_number /* is numeric_count */: usize,
-                        metadata_type: MetadataType, shard_column_info_maps: Arc<Mutex<&mut Vec<ColumnInfo>>>) -> Result<Vec<bool>, io::Error> {
-
+fn read_bitmap_reverted(
+    cursor: &mut Cursor<&[u8]>,
+    bits_number /* is numeric_count */: usize,
+    metadata_type: MetadataType,
+    shard_column_info_maps: Arc<Mutex<&mut Vec<ColumnInfo>>>,
+) -> Result<Vec<bool>, io::Error> {
     let mut result: Vec<bool> = vec![false; bits_number];
     let bytes_number = (bits_number + 7) / 8;
     for i in 0..bytes_number {
@@ -294,7 +346,10 @@ fn read_bitmap_reverted(cursor: &mut Cursor<&[u8]>, bits_number /* is numeric_co
         }
     } else if metadata_type == MetadataType::ColumnVisibility {
         for i in 0..colunm_count {
-            column_info_maps.get_mut(i).unwrap().set_visibility(result[i].clone());
+            column_info_maps
+                .get_mut(i)
+                .unwrap()
+                .set_visibility(result[i].clone());
         }
     }
 
@@ -302,7 +357,10 @@ fn read_bitmap_reverted(cursor: &mut Cursor<&[u8]>, bits_number /* is numeric_co
 }
 
 /// stores collation numbers extracted from field.
-fn parse_default_charser(cursor: &mut Cursor<&[u8]>, metadata_type: MetadataType) -> Result<DefaultCharset, ReError> {
+fn parse_default_charser(
+    cursor: &mut Cursor<&[u8]>,
+    metadata_type: MetadataType,
+) -> Result<DefaultCharset, ReError> {
     // get default_charset
     let (_, default_charset) = read_len_enc_num(cursor)?;
 
@@ -315,7 +373,11 @@ fn parse_default_charser(cursor: &mut Cursor<&[u8]>, metadata_type: MetadataType
 }
 
 /// stores collation numbers extracted from field.
-fn parse_int_array(cursor: &mut Cursor<&[u8]>, metadata_type: MetadataType, shard_column_info_maps: Option<Arc<Mutex<&mut Vec<ColumnInfo>>>>) -> Result<Vec<u32>, ReError> {
+fn parse_int_array(
+    cursor: &mut Cursor<&[u8]>,
+    metadata_type: MetadataType,
+    shard_column_info_maps: Option<Arc<Mutex<&mut Vec<ColumnInfo>>>>,
+) -> Result<Vec<u32>, ReError> {
     let mut result = Vec::new();
 
     while cursor.position() < cursor.get_ref().len() as u64 {
@@ -329,17 +391,20 @@ fn parse_int_array(cursor: &mut Cursor<&[u8]>, metadata_type: MetadataType, shar
 
         let _binding = shard_column_info_maps.unwrap();
         let mut column_info_maps = _binding.lock().unwrap();
-        if metadata_type  == MetadataType::GeometryType {
+        if metadata_type == MetadataType::GeometryType {
             let mut idx = 0usize;
             for i in 0..colunm_count {
                 let column = column_info_maps.get(i).unwrap();
                 let geometry_type: u8 = SrcColumnType::Geometry.into();
                 if column.get_type().unwrap() == geometry_type {
-                    column_info_maps.get_mut(i).unwrap().set_geo_type(result[idx].clone());
+                    column_info_maps
+                        .get_mut(i)
+                        .unwrap()
+                        .set_geo_type(result[idx].clone());
                     idx += 1;
                 }
             }
-        } else if metadata_type  == MetadataType::SimplePrimaryKey {
+        } else if metadata_type == MetadataType::SimplePrimaryKey {
             for col_index in 0..result.len() {
                 column_info_maps.get_mut(col_index).unwrap().set_pk(true);
             }
@@ -349,7 +414,11 @@ fn parse_int_array(cursor: &mut Cursor<&[u8]>, metadata_type: MetadataType, shar
     Ok(result)
 }
 
-fn parse_int_map(cursor: &mut Cursor<&[u8]>, _metadata_type: MetadataType, _shard_column_info_maps: Option<Arc<Mutex<&mut Vec<ColumnInfo>>>>) -> Result<Vec<(u32, u32)>, ReError> {
+fn parse_int_map(
+    cursor: &mut Cursor<&[u8]>,
+    _metadata_type: MetadataType,
+    _shard_column_info_maps: Option<Arc<Mutex<&mut Vec<ColumnInfo>>>>,
+) -> Result<Vec<(u32, u32)>, ReError> {
     let mut result = Vec::new();
 
     // let (has_map, column_info_maps) = if shard_column_info_maps.is_some() {
@@ -371,7 +440,11 @@ fn parse_int_map(cursor: &mut Cursor<&[u8]>, _metadata_type: MetadataType, _shar
     Ok(result)
 }
 
-fn parse_string_array(cursor: &mut Cursor<&[u8]>, metadata_type: MetadataType, shard_column_info_maps: Arc<Mutex<&mut Vec<ColumnInfo>>>) -> Result<Vec<String>, ReError> {
+fn parse_string_array(
+    cursor: &mut Cursor<&[u8]>,
+    metadata_type: MetadataType,
+    shard_column_info_maps: Arc<Mutex<&mut Vec<ColumnInfo>>>,
+) -> Result<Vec<String>, ReError> {
     let mut result = Vec::new();
 
     let mut column_info_maps = shard_column_info_maps.lock().unwrap();
@@ -390,7 +463,12 @@ fn parse_string_array(cursor: &mut Cursor<&[u8]>, metadata_type: MetadataType, s
     Ok(result)
 }
 
-fn parse_type_values(cursor: &mut Cursor<&[u8]>, _metadata_type: MetadataType, set:bool, shard_column_info_maps: Arc<Mutex<&mut Vec<ColumnInfo>>>) -> Result<Vec<Vec<String>>, ReError> {
+fn parse_type_values(
+    cursor: &mut Cursor<&[u8]>,
+    _metadata_type: MetadataType,
+    set: bool,
+    shard_column_info_maps: Arc<Mutex<&mut Vec<ColumnInfo>>>,
+) -> Result<Vec<Vec<String>>, ReError> {
     let mut result = Vec::new();
     while cursor.position() < cursor.get_ref().len() as u64 {
         let (_, length) = read_len_enc_num(cursor)?;
@@ -410,10 +488,16 @@ fn parse_type_values(cursor: &mut Cursor<&[u8]>, _metadata_type: MetadataType, s
 
         let real_type = get_real_type(item.get_type().unwrap(), item.get_meta());
         if set && SrcColumnType::try_from(real_type).unwrap() == SrcColumnType::Set {
-            column_info_maps.get_mut(i).unwrap().set_enum_values(result[idx].clone());
+            column_info_maps
+                .get_mut(i)
+                .unwrap()
+                .set_enum_values(result[idx].clone());
             idx += 1;
         } else if !set && SrcColumnType::try_from(real_type).unwrap() == SrcColumnType::Enum {
-            column_info_maps.get_mut(i).unwrap().set_enum_values(result[idx].clone());
+            column_info_maps
+                .get_mut(i)
+                .unwrap()
+                .set_enum_values(result[idx].clone());
             idx += 1;
         }
     }

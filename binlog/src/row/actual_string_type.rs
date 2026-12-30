@@ -1,4 +1,3 @@
-
 use common::binlog::column::column_type::SrcColumnType;
 
 /// Parses actual string type
@@ -28,8 +27,8 @@ pub fn get_actual_string_type(column_type: &mut u8, metadata: &mut u16) {
 
 #[cfg(test)]
 mod tests {
-    use common::binlog::column::column_type::SrcColumnType;
     use super::get_actual_string_type;
+    use common::binlog::column::column_type::SrcColumnType;
 
     #[test]
     fn get_actual_string_type_char() {

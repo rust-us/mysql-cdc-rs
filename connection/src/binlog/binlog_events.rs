@@ -1,9 +1,10 @@
-use std::cell::RefCell;
-use std::rc::Rc;
-use std::sync::Arc;
-use binlog::decoder::event_decoder::{LogEventDecoder};
-use binlog::events::checksum_type::ChecksumType;
+use crate::conn::packet_channel::PacketChannel;
+use crate::packet::end_of_file_packet::EndOfFilePacket;
+use crate::packet::error_packet::ErrorPacket;
+use crate::packet::response_type::ResponseType;
+use binlog::decoder::event_decoder::LogEventDecoder;
 use binlog::events::binlog_event::BinlogEvent;
+use binlog::events::checksum_type::ChecksumType;
 use binlog::events::event_header::Header;
 use binlog::events::event_raw::HeaderRef;
 use binlog::events::log_context::{ILogContext, LogContext, LogContextRef};
@@ -11,12 +12,11 @@ use binlog::events::log_position::LogFilePosition;
 use binlog::events::protocol::format_description_log_event::LOG_EVENT_HEADER_LEN;
 use binlog::factory::event_factory::EventReaderOption;
 use common::binlog::EVENT_HEADER_SIZE;
-use common::err::CResult;
 use common::err::decode_error::ReError;
-use crate::conn::packet_channel::PacketChannel;
-use crate::packet::end_of_file_packet::EndOfFilePacket;
-use crate::packet::error_packet::ErrorPacket;
-use crate::packet::response_type::ResponseType;
+use common::err::CResult;
+use std::cell::RefCell;
+use std::rc::Rc;
+use std::sync::Arc;
 
 #[derive(Debug)]
 pub struct BinlogEvents {
@@ -31,8 +31,12 @@ pub struct BinlogEvents {
 }
 
 impl BinlogEvents {
-    pub fn new(channel: Arc<RefCell<PacketChannel>>, log_context: LogContextRef, _checksum: ChecksumType,
-               payload_buffer_size: usize) -> Result<Self, ReError> {
+    pub fn new(
+        channel: Arc<RefCell<PacketChannel>>,
+        log_context: LogContextRef,
+        _checksum: ChecksumType,
+        payload_buffer_size: usize,
+    ) -> Result<Self, ReError> {
         let parser = LogEventDecoder::new()?;
 
         let options = EventReaderOption::debug_with_payload_buffer_size(payload_buffer_size);
@@ -57,13 +61,21 @@ impl BinlogEvents {
             // let mut event_slice: Vec<u8> = vec![0; payload_length];
             let event_slice = &packet[1 + EVENT_HEADER_SIZE..];
 
-            self.parser.event_parse_mergr(event_slice, header_ref.clone(), self.log_context.clone())?
+            self.parser.event_parse_mergr(
+                event_slice,
+                header_ref.clone(),
+                self.log_context.clone(),
+            )?
         } else {
             // 从缓冲区中取空字节数组，用于读取事件的完整大小。let event_slice = &mut self.packet[0..payload_length]。
             // 此处采用了直接 slice 的切片形式。不存在内存分配。更节省内存。
             let event_slice = &packet[1 + EVENT_HEADER_SIZE..];
 
-            self.parser.event_parse_mergr(event_slice, header_ref.clone(), self.log_context.clone())?
+            self.parser.event_parse_mergr(
+                event_slice,
+                header_ref.clone(),
+                self.log_context.clone(),
+            )?
         };
 
         Ok(vec![event])
@@ -132,12 +144,12 @@ impl Iterator for BinlogEvents {
                 self.log_context.borrow_mut().add_log_stat(packet.len());
 
                 Some(self.read_event(&packet))
-            },
+            }
             ResponseType::ERROR => Some(self.read_error(&packet)),
             ResponseType::END_OF_FILE => {
                 let _ = EndOfFilePacket::parse(&packet[1..]);
                 None
-            },
+            }
             _ => Some(Err(ReError::String(
                 "Unknown network stream status".to_string(),
             ))),

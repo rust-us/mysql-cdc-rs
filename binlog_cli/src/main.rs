@@ -1,24 +1,24 @@
 mod cli_client;
 mod cli_options;
 
+use clap::{Parser, Subcommand};
+use serde::Serialize;
 use std::env::current_dir;
-use std::fmt::{Debug};
+use std::fmt::Debug;
 use std::path::PathBuf;
 use std::process;
 use std::sync::atomic::Ordering;
-use clap::{Parser, Subcommand};
-use serde::Serialize;
 
-use common::config::{BinlogConfig, FConfig, read_config};
+use crate::cli_client::CliClient;
+use crate::cli_options::{CliOptions, SinkKind};
 use common::config::load_style::Format;
 use common::config::DEFAULT_BINLOG_SERVER_ID;
-use connection::conn::ssl_mode::SslMode;
+use common::config::{read_config, BinlogConfig, FConfig};
 use common::err::CResult;
 use common::log::tracing_factory::{OutputType, TracingFactory, TracingFactoryOptions};
 use common::pretty_util::to_string_pretty;
+use connection::conn::ssl_mode::SslMode;
 use relay_log::storage::storage_config::StorageConfig;
-use crate::cli_client::{CliClient};
-use crate::cli_options::{CliOptions, SinkKind};
 
 /// 配置与命令行都未指定时使用的默认 MySQL 主机
 const DEFAULT_BINLOG_HOST: &str = "127.0.0.1";
@@ -30,12 +30,19 @@ const DEFAULT_BINLOG_PORT: u16 = 3306;
 #[command(version)]
 #[command(author = "rust-us <yueny09@163.com>")]
 #[command(about = "MySQL binlog tool impl with Rust")]
-#[command(long_about = "A high-performance MySQL binlog parser and reader tool written in Rust.
-Supports real-time binlog streaming, multiple output formats, and flexible configuration options.")]
+#[command(
+    long_about = "A high-performance MySQL binlog parser and reader tool written in Rust.
+Supports real-time binlog streaming, multiple output formats, and flexible configuration options."
+)]
 pub(crate) struct CliArgs {
     /// 加载的配置文件路径
     /// #[arg(short, long)]的作用是为 config 参数设置单字母选项和长选项. 设置#[arg]后会将name放在Option选项中(变成了相当于关键字参数).
-    #[arg(short, long, help = "Path to loaded configuration file", value_name = "FILE")]
+    #[arg(
+        short,
+        long,
+        help = "Path to loaded configuration file",
+        value_name = "FILE"
+    )]
     pub config: Option<PathBuf>,
 
     #[command(subcommand)]
@@ -51,7 +58,12 @@ pub(crate) struct CliArgs {
     #[arg(short, long, help = "enable debug mode", default_value_t = false)]
     pub debug: bool,
 
-    #[arg(short, long, help = "output format: [yaml | json], default Yaml", default_value = "yaml")]
+    #[arg(
+        short,
+        long,
+        help = "output format: [yaml | json], default Yaml",
+        default_value = "yaml"
+    )]
     pub format: String,
 
     ///////////////////////////////////////////////////
@@ -63,61 +75,121 @@ pub(crate) struct CliArgs {
     #[arg(long = "port", help = "mysql port, [1-65535]", value_name = "port")]
     pub port: Option<u16>,
 
-    #[arg(short, long = "username", help = "mysql username", value_name = "username")]
+    #[arg(
+        short,
+        long = "username",
+        help = "mysql username",
+        value_name = "username"
+    )]
     pub username: Option<String>,
 
-    #[arg(short, long = "password", help = "mysql password", value_name = "password")]
+    #[arg(
+        short,
+        long = "password",
+        help = "mysql password",
+        value_name = "password"
+    )]
     pub password: Option<String>,
 
-    #[arg(long = "read-timeout-ms", help = "socket read timeout in ms for binlog streaming, controls shutdown latency (0 = driver default)", default_value_t = 1000)]
+    #[arg(
+        long = "read-timeout-ms",
+        help = "socket read timeout in ms for binlog streaming, controls shutdown latency (0 = driver default)",
+        default_value_t = 1000
+    )]
     pub read_timeout_ms: u64,
 
-    #[arg(long = "heartbeat-interval-secs", help = "master heartbeat interval in seconds for idle liveness detection (0 = disable)", default_value_t = 30)]
+    #[arg(
+        long = "heartbeat-interval-secs",
+        help = "master heartbeat interval in seconds for idle liveness detection (0 = disable)",
+        default_value_t = 30
+    )]
     pub heartbeat_interval_secs: u64,
 
-    #[arg(long = "server-id", help = "replica server id, must be non-zero to keep streaming", default_value_t = 65535)]
+    #[arg(
+        long = "server-id",
+        help = "replica server id, must be non-zero to keep streaming",
+        default_value_t = 65535
+    )]
     pub server_id: u32,
 
     ///////////////////////////////////////////////////
     // SSL Options //
     ///////////////////////////////////////////////////
-    #[arg(long = "ssl-mode", help = "ssl mode: [DISABLED | IF_AVAILABLE | REQUIRED | VERIFY_CA | VERIFY_IDENTITY]", default_value = "DISABLED")]
+    #[arg(
+        long = "ssl-mode",
+        help = "ssl mode: [DISABLED | IF_AVAILABLE | REQUIRED | VERIFY_CA | VERIFY_IDENTITY]",
+        default_value = "DISABLED"
+    )]
     pub ssl_mode: String,
 
-    #[arg(long = "ssl-root-cert", help = "CA root certificate path (.pem/.der)", value_name = "FILE")]
+    #[arg(
+        long = "ssl-root-cert",
+        help = "CA root certificate path (.pem/.der)",
+        value_name = "FILE"
+    )]
     pub ssl_root_cert: Option<PathBuf>,
 
-    #[arg(long = "ssl-client-pkcs12", help = "client certificate path (pkcs12)", value_name = "FILE")]
+    #[arg(
+        long = "ssl-client-pkcs12",
+        help = "client certificate path (pkcs12)",
+        value_name = "FILE"
+    )]
     pub ssl_client_pkcs12: Option<PathBuf>,
 
-    #[arg(long = "ssl-client-pkcs12-password", help = "client certificate password", value_name = "PASSWORD")]
+    #[arg(
+        long = "ssl-client-pkcs12-password",
+        help = "client certificate password",
+        value_name = "PASSWORD"
+    )]
     pub ssl_client_pkcs12_password: Option<String>,
 
     ///////////////////////////////////////////////////
     // Sink & Pipeline Options //
     ///////////////////////////////////////////////////
-    #[arg(long = "sink", help = "downstream sink: [stdout | file | null], default stdout", default_value = "stdout")]
+    #[arg(
+        long = "sink",
+        help = "downstream sink: [stdout | file | null], default stdout",
+        default_value = "stdout"
+    )]
     pub sink: String,
 
-    #[arg(long = "sink-file", help = "json-lines output file, required when --sink=file", value_name = "FILE")]
+    #[arg(
+        long = "sink-file",
+        help = "json-lines output file, required when --sink=file",
+        value_name = "FILE"
+    )]
     pub sink_file: Option<PathBuf>,
 
-    #[arg(long = "pipeline-capacity", help = "bounded pipeline queue capacity (backpressure)", default_value_t = 1024)]
+    #[arg(
+        long = "pipeline-capacity",
+        help = "bounded pipeline queue capacity (backpressure)",
+        default_value_t = 1024
+    )]
     pub pipeline_capacity: usize,
 
-    #[arg(long = "print-events", help = "print each binlog event", default_value_t = false)]
+    #[arg(
+        long = "print-events",
+        help = "print each binlog event",
+        default_value_t = false
+    )]
     pub print_events: bool,
 
     ///////////////////////////////////////////////////
     // Checkpoint Options //
     ///////////////////////////////////////////////////
-    #[arg(long = "checkpoint-interval", help = "persist binlog position every N events (0 = disable)", default_value_t = 1000)]
+    #[arg(
+        long = "checkpoint-interval",
+        help = "persist binlog position every N events (0 = disable)",
+        default_value_t = 1000
+    )]
     pub checkpoint_interval: u64,
 
-    #[arg(long = "no-resume", help = "ignore existing checkpoint, start from configured position", default_value_t = false)]
+    #[arg(
+        long = "no-resume",
+        help = "ignore existing checkpoint, start from configured position",
+        default_value_t = false
+    )]
     pub no_resume: bool,
-
-
     ///////////////////////////////////////////////////
     // Just for test //
     ///////////////////////////////////////////////////
@@ -127,15 +199,13 @@ pub(crate) struct CliArgs {
 #[derive(Subcommand, Serialize, Debug, Clone)]
 enum Commands {
     // Usage: binlog_cli timestamp <TIMESTAMP>
-    Timestamp {
-        timestamp: String
-    }
+    Timestamp { timestamp: String },
 }
 
 #[tokio::main]
 async fn main() -> CResult<()> {
     let args = CliArgs::parse();
-    
+
     // 处理停止命令
     if args.stop {
         println!("Stopping binlog CLI...");
@@ -143,7 +213,7 @@ async fn main() -> CResult<()> {
     }
 
     let format = Format::format(&args.format);
-    
+
     if args.debug {
         eprintln!("args: \n{} ", to_string_pretty(&format, &args));
     }
@@ -156,17 +226,18 @@ async fn main() -> CResult<()> {
             process::exit(1);
         }
     };
-    
+
     let rep_config = config.get_config();
-    
+
     if args.debug {
         eprintln!("load config: \n{}", to_string_pretty(&format, &rep_config));
     }
 
     // 初始化日志
-    let log_opt = TracingFactoryOptions::new(args.debug, OutputType::LOG, rep_config.base.get_log_dir());
+    let log_opt =
+        TracingFactoryOptions::new(args.debug, OutputType::LOG, rep_config.base.get_log_dir());
     let log_factory = TracingFactory::init_log_with_options(log_opt);
-    
+
     if args.debug {
         eprintln!("log_dir: {:?}", log_factory.get_log_dir());
     }
@@ -174,7 +245,10 @@ async fn main() -> CResult<()> {
     let mut binlog_config = rep_config.binlog;
 
     if args.debug {
-        eprintln!("load binlog config: \n{}", to_string_pretty(&format, &binlog_config));
+        eprintln!(
+            "load binlog config: \n{}",
+            to_string_pretty(&format, &binlog_config)
+        );
     }
 
     // 合并 binlog 设置
@@ -184,7 +258,10 @@ async fn main() -> CResult<()> {
     }
 
     if args.debug {
-        eprintln!("final binlog config: {}", to_string_pretty(&format, &binlog_config));
+        eprintln!(
+            "final binlog config: {}",
+            to_string_pretty(&format, &binlog_config)
+        );
     }
 
     // 显示启动横幅
@@ -204,7 +281,10 @@ async fn main() -> CResult<()> {
             process::exit(1);
         }
     };
-    let sink_path = args.sink_file.as_ref().map(|p| p.to_string_lossy().to_string());
+    let sink_path = args
+        .sink_file
+        .as_ref()
+        .map(|p| p.to_string_lossy().to_string());
     let storage_config = build_storage_config(&rep_config.base.get_log_dir());
 
     // 创建客户端
@@ -245,7 +325,9 @@ async fn main() -> CResult<()> {
 
 /// 基于日志目录构建中继日志存储配置
 fn build_storage_config(log_dir: &Option<String>) -> StorageConfig {
-    let base_dir = log_dir.clone().unwrap_or_else(|| "/tmp/replayer".to_string());
+    let base_dir = log_dir
+        .clone()
+        .unwrap_or_else(|| "/tmp/replayer".to_string());
     let relay_log_dir = PathBuf::from(base_dir).join("relay_log");
 
     let mut storage_config = StorageConfig::default();
@@ -331,7 +413,11 @@ fn merge(binlog_config: &mut BinlogConfig, args: &CliArgs) -> CResult<bool> {
     binlog_config.heartbeat_interval_secs = Some(args.heartbeat_interval_secs);
 
     // 合并从库 server_id: 0 会导致主库按一次性 dump 处理，这里不允许为 0
-    binlog_config.server_id = Some(if args.server_id == 0 { DEFAULT_BINLOG_SERVER_ID } else { args.server_id });
+    binlog_config.server_id = Some(if args.server_id == 0 {
+        DEFAULT_BINLOG_SERVER_ID
+    } else {
+        args.server_id
+    });
 
     // 合并 SSL: 命令行显式提供了 SSL 相关参数则覆盖配置文件，否则保留配置文件设置
     let ssl_from_cli = !args.ssl_mode.eq_ignore_ascii_case("DISABLED")
@@ -362,22 +448,29 @@ fn merge(binlog_config: &mut BinlogConfig, args: &CliArgs) -> CResult<bool> {
 /// 显示启动横幅
 fn print_banner(debug: bool) {
     let debug_flag = if debug { " [DEBUG]" } else { "" };
-    
+
     eprintln!();
     eprintln!("╔╦╗╔═╗ ╔═╗╔╦╗╦  ");
     eprintln!(" ║ ╠═╣ ║   ║ ║  ");
-    eprintln!(" ╩ ╩ ╩ ╚═╝ ╩ ╩═╝ Rust MySQL Binlog CLI v0.0.3{}", debug_flag);
+    eprintln!(
+        " ╩ ╩ ╩ ╚═╝ ╩ ╩═╝ Rust MySQL Binlog CLI v0.0.3{}",
+        debug_flag
+    );
     eprintln!();
 }
 
 /// 验证配置
 fn validate_config(config: &BinlogConfig) -> CResult<()> {
     if config.username.is_empty() {
-        return Err(common::err::decode_error::ReError::Error("Username is required".to_string()));
+        return Err(common::err::decode_error::ReError::Error(
+            "Username is required".to_string(),
+        ));
     }
-    
+
     if config.password.is_empty() {
-        return Err(common::err::decode_error::ReError::Error("Password is required".to_string()));
+        return Err(common::err::decode_error::ReError::Error(
+            "Password is required".to_string(),
+        ));
     }
 
     Ok(())

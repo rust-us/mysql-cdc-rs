@@ -59,11 +59,11 @@ mod test {
         assert_eq!(st, 6u8);
 
         let sp = MetadataType::SimplePrimaryKey;
-        let sp_val:u8 = sp.into();
+        let sp_val: u8 = sp.into();
         assert_eq!(sp_val, 8u8);
 
         let code = MetadataType::ColumnCharset;
-        let code_val:u8 = code.into();
+        let code_val: u8 = code.into();
         assert_eq!(u8::from(code), 3);
         assert_eq!(code_val, 3);
     }

@@ -1,16 +1,15 @@
-use std::fmt::{Debug, Formatter};
 use crate::codec::codec::Codec;
+use std::fmt::{Debug, Formatter};
 
 #[derive(Clone)]
-pub struct JsonCodec {
-
-}
+pub struct JsonCodec {}
 
 impl Codec for JsonCodec {
-    fn new() -> Self where Self: Sized {
-        JsonCodec {
-
-        }
+    fn new() -> Self
+    where
+        Self: Sized,
+    {
+        JsonCodec {}
     }
 
     fn name(&self) -> String {
@@ -23,4 +22,3 @@ impl Debug for JsonCodec {
         todo!()
     }
 }
-

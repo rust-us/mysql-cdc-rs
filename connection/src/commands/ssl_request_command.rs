@@ -1,7 +1,7 @@
+use crate::declar::capability_flags;
+use byteorder::{LittleEndian, WriteBytesExt};
 use std::io;
 use std::io::Cursor;
-use byteorder::{LittleEndian, WriteBytesExt};
-use crate::declar::capability_flags;
 
 pub struct SslRequestCommand {
     pub client_capabilities: u32,

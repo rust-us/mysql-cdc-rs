@@ -22,8 +22,8 @@ use std::fmt::{Debug, Formatter};
 use tracing::{info, warn};
 
 use binlog::events::binlog_event::BinlogEvent;
-use common::err::CResult;
 use common::err::decode_error::ReError;
+use common::err::CResult;
 
 use crate::checkpoint::{BinlogPosition, Checkpoint, CheckpointManager};
 use crate::relay_log::{RelayCommand, RelayLog};
@@ -129,7 +129,11 @@ pub struct RelayLogPipeline {
 
 impl RelayLogPipeline {
     /// 创建管线，并确保中继日志根目录存在。
-    pub fn new(storage_config: StorageConfig, sink: Box<dyn RelaySink>, capacity: usize) -> CResult<Self> {
+    pub fn new(
+        storage_config: StorageConfig,
+        sink: Box<dyn RelaySink>,
+        capacity: usize,
+    ) -> CResult<Self> {
         let relay_log_dir = storage_config.relay_log_dir().clone();
         if !relay_log_dir.is_empty() {
             std::fs::create_dir_all(&relay_log_dir)?;
@@ -138,7 +142,9 @@ impl RelayLogPipeline {
         let capacity = capacity.max(1);
         info!(
             "relay log pipeline init, sink: {}, relay_log_dir: {}, capacity: {}",
-            sink.name(), relay_log_dir, capacity
+            sink.name(),
+            relay_log_dir,
+            capacity
         );
 
         Ok(Self {
@@ -246,10 +252,9 @@ impl RelayLogPipeline {
             let storage = RelayLogStorage::new(&self.storage_config, db_name, table_name)?;
             self.storages.insert(storage_key.clone(), storage);
         }
-        let storage = self
-            .storages
-            .get_mut(&storage_key)
-            .ok_or_else(|| ReError::Error(format!("relay log storage not found: {}", storage_key)))?;
+        let storage = self.storages.get_mut(&storage_key).ok_or_else(|| {
+            ReError::Error(format!("relay log storage not found: {}", storage_key))
+        })?;
 
         // 1. 本地落盘(保证进程重启后可恢复)
         let index = storage.append_relay_log(relay_log.clone())?;

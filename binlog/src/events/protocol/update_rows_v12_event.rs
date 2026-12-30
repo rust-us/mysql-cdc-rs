@@ -1,23 +1,23 @@
-use crate::events::event_header::Header;
-use crate::events::log_context::{ILogContext, LogContextRef};
+use crate::decoder::table_cache_manager::TableCacheManager;
 use crate::events::declare::log_event::LogEvent;
+use crate::events::declare::rows_log_event::RowsLogEvent;
+use crate::events::event_header::Header;
+use crate::events::event_raw::HeaderRef;
+use crate::events::log_context::{ILogContext, LogContextRef};
 use crate::events::protocol::table_map_event::TableMapEvent;
-use crate::row::row_data::UpdateRowData;
 use crate::row::parser::{parse_head, RowParser};
+use crate::row::row_data::UpdateRowData;
 use crate::row::rows::{RowEventVersion, STMT_END_F};
 use crate::utils::read_bitmap_little_endian;
 use crate::ExtraData;
 use byteorder::{LittleEndian, ReadBytesExt};
 use bytes::Buf;
+use common::binlog::column::column_type::SrcColumnType;
 use common::err::decode_error::{Needed, ReError};
+use dashmap::mapref::one::Ref;
 use serde::Serialize;
 use std::collections::HashMap;
 use std::io::{Cursor, Read};
-use dashmap::mapref::one::Ref;
-use common::binlog::column::column_type::SrcColumnType;
-use crate::decoder::table_cache_manager::TableCacheManager;
-use crate::events::declare::rows_log_event::RowsLogEvent;
-use crate::events::event_raw::HeaderRef;
 
 /// Statistics for update event analysis
 #[derive(Debug, Clone)]
@@ -48,12 +48,12 @@ impl UpdateEventStatistics {
 
     pub fn finalize(&mut self) {
         if self.total_columns > 0 {
-            self.average_change_percentage = 
+            self.average_change_percentage =
                 (self.total_changed_fields as f64 / self.total_columns as f64) * 100.0;
         }
-        
+
         if self.total_memory_usage > 0 {
-            self.memory_overhead_percentage = 
+            self.memory_overhead_percentage =
                 (self.difference_memory_overhead as f64 / self.total_memory_usage as f64) * 100.0;
         }
     }
@@ -172,7 +172,7 @@ impl UpdateRowsEvent {
                 row.compute_difference();
             }
         }
-        
+
         // Then filter for rows with changes
         self.rows
             .iter_mut()
@@ -190,22 +190,22 @@ impl UpdateRowsEvent {
     /// Get update statistics for this event
     pub fn get_update_statistics(&mut self) -> UpdateEventStatistics {
         let mut stats = UpdateEventStatistics::new();
-        
+
         for row in &mut self.rows {
             let diff = row.get_difference();
             stats.total_rows += 1;
             stats.total_columns += diff.total_columns;
             stats.total_changed_fields += diff.changed_count;
-            
+
             if diff.is_partial_update() {
                 stats.partial_updates += 1;
             }
-            
+
             let memory_stats = row.get_memory_stats();
             stats.total_memory_usage += memory_stats.total_size;
             stats.difference_memory_overhead += memory_stats.difference_size;
         }
-        
+
         stats.finalize();
         stats
     }
@@ -223,15 +223,16 @@ impl UpdateRowsEvent {
         if self.rows.is_empty() {
             return false;
         }
-        
+
         // First, compute differences for all rows that don't have them
         for row in &mut self.rows {
             if row.get_difference_readonly().is_none() && row.enable_difference_detection {
                 row.compute_difference();
             }
         }
-        
-        let sparse_count = self.rows
+
+        let sparse_count = self
+            .rows
             .iter()
             .filter(|row| {
                 if let Some(diff) = row.get_difference_readonly() {
@@ -241,7 +242,7 @@ impl UpdateRowsEvent {
                 }
             })
             .count();
-            
+
         (sparse_count as f64 / self.rows.len() as f64) * 100.0 >= 50.0 // 50% of rows are sparse
     }
 }
@@ -253,12 +254,13 @@ impl RowsLogEvent for UpdateRowsEvent {
         {
             let mut context_borrow = context.borrow_mut();
 
-            let table: Option<Ref<u64, TableMapEvent>>  = context_borrow.get_table(&table_id);
+            let table: Option<Ref<u64, TableMapEvent>> = context_borrow.get_table(&table_id);
 
             if table.is_none() {
-                return Err(ReError::Incomplete(Needed::InvalidData(
-                    format!("not found tableId error, tableId: {}", table_id)
-                )));
+                return Err(ReError::Incomplete(Needed::InvalidData(format!(
+                    "not found tableId error, tableId: {}",
+                    table_id
+                ))));
             }
 
             let new_table = TableMapEvent::copy(table.unwrap().value());
@@ -328,17 +330,17 @@ impl LogEvent for UpdateRowsEvent {
         cursor.read_exact(&mut _rows_data_vec)?;
 
         let mut _rows_data_cursor = Cursor::new(_rows_data_vec.as_slice());
-        
+
         // Create a row parser with default cache size
         let mut row_parser = RowParser::with_default_cache();
-        
+
         // Register table maps from the provided table_map
         if let Some(table_maps) = table_map {
             for (tid, tmap) in table_maps {
                 row_parser.register_table_map(*tid, tmap.clone())?;
             }
         }
-        
+
         // Use enhanced parsing with difference detection disabled by default
         let rows = row_parser.parse_update_row_data_list_enhanced(
             &mut _rows_data_cursor,
@@ -346,7 +348,7 @@ impl LogEvent for UpdateRowsEvent {
             &before_image,
             &after_image,
             false, // Disable difference detection by default
-            None, // No partial column filtering
+            None,  // No partial column filtering
         )?;
 
         let checksum = cursor.read_u32::<LittleEndian>()?;
@@ -371,19 +373,20 @@ impl LogEvent for UpdateRowsEvent {
 
 #[cfg(test)]
 mod tests {
-    use common::binlog::column::column_value::SrcColumnValue::{Blob, Decimal, Double, Float, Int, String};
     use crate::events::event_header::Header;
     use crate::events::protocol::table_map_event::TableMapEvent;
     use crate::events::protocol::update_rows_v12_event::UpdateRowsEvent;
     use crate::row::row_data::{RowData, UpdateRowData};
     use crate::row::rows::RowEventVersion;
+    use common::binlog::column::column_value::SrcColumnValue::{
+        Blob, Decimal, Double, Float, Int, String,
+    };
 
     #[test]
     fn test_get_rows() {
         assert_eq!(1, 1);
 
         let mut rows: Vec<UpdateRowData> = Vec::new();
-
 
         // values
         let abc = "abc".to_string();
@@ -416,7 +419,8 @@ mod tests {
                     Some(Double(4.0)),
                     Some(Decimal("4.0000".to_string())), //  NewDecimal(vec![128, 0, 4, 0, 0])
                 ],
-            });
+            },
+        );
         rows.push(row);
 
         let update_event = UpdateRowsEvent {

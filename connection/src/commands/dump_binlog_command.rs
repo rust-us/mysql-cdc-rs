@@ -1,6 +1,6 @@
+use crate::commands::command::CommandType;
 use byteorder::{LittleEndian, WriteBytesExt};
 use std::io::{self, Cursor, Write};
-use crate::commands::command::CommandType;
 
 pub struct DumpBinlogCommand {
     pub server_id: u32,

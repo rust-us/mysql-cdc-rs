@@ -1,17 +1,17 @@
-use std::collections::HashMap;
-use std::sync::{Arc, Mutex};
-use tokio::runtime::Runtime;
 use crate::web_error::WResult;
+use crate::wss::session::{WssSession, WssSessionRef};
 use crate::wss::strategy::ignore::IgnoreStrategyEvent;
 use crate::wss::strategy::register::StartBinlogStrategyEvent;
 use crate::wss::strategy::unknow::UnknownStrategyEvent;
 use crate::wss::strategy::WSSStrategy;
 use crate::wss::wss_action_type::ActionType;
-use crate::wss::session::{WssSession, WssSessionRef};
+use std::collections::HashMap;
+use std::sync::{Arc, Mutex};
+use tokio::runtime::Runtime;
 
 #[derive(Debug)]
 pub struct WSSFactory {
-    session: WssSessionRef
+    session: WssSessionRef,
 }
 
 impl WSSFactory {
@@ -31,7 +31,12 @@ impl WSSFactory {
         self.session.lock().unwrap().is_ready()
     }
 
-    pub fn strategy_action(&self, rt: Arc<Runtime>, action: ActionType, data: HashMap<String, String>) -> WResult<Option<String>> {
+    pub fn strategy_action(
+        &self,
+        rt: Arc<Runtime>,
+        action: ActionType,
+        data: HashMap<String, String>,
+    ) -> WResult<Option<String>> {
         let mut strategy = self.strategy(action, data);
 
         return strategy.action(rt);
@@ -41,16 +46,12 @@ impl WSSFactory {
         let s: Box<dyn WSSStrategy> = match action {
             ActionType::StartBinlog => {
                 Box::new(StartBinlogStrategyEvent::new(self.session.clone(), data))
-            },
-            ActionType::IGNORE => {
-                Box::new(IgnoreStrategyEvent::new())
-            },
-            // contains: ActionType::UNKNOW、ActionType::CONNECTION
-            _ => {
-                Box::new(UnknownStrategyEvent::new(data))
             }
+            ActionType::IGNORE => Box::new(IgnoreStrategyEvent::new()),
+            // contains: ActionType::UNKNOW、ActionType::CONNECTION
+            _ => Box::new(UnknownStrategyEvent::new(data)),
         };
 
-        return s
+        return s;
     }
 }

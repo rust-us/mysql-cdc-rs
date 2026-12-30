@@ -1,11 +1,11 @@
-use std::collections::HashMap;
-use std::sync::{Arc, RwLock};
-use std::io::Cursor;
-use common::err::decode_error::{ReError, ErrorContext};
+use crate::decoder::table_cache_manager::TableCacheManager;
 use crate::events::binlog_event::BinlogEvent;
 use crate::events::event_raw::HeaderRef;
 use crate::events::log_context::LogContextRef;
-use crate::decoder::table_cache_manager::TableCacheManager;
+use common::err::decode_error::{ErrorContext, ReError};
+use std::collections::HashMap;
+use std::io::Cursor;
+use std::sync::{Arc, RwLock};
 
 /// Priority levels for event decoders
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -20,15 +20,15 @@ pub enum DecoderPriority {
 pub trait EventDecoder: Send + Sync + std::fmt::Debug {
     /// Get the event type this decoder handles
     fn event_type(&self) -> u8;
-    
+
     /// Get the priority of this decoder
     fn priority(&self) -> DecoderPriority {
         DecoderPriority::Normal
     }
-    
+
     /// Get the name of this decoder for debugging
     fn name(&self) -> &'static str;
-    
+
     /// Decode the event from the given data
     fn decode(
         &self,
@@ -38,12 +38,12 @@ pub trait EventDecoder: Send + Sync + std::fmt::Debug {
         table_map: Option<&HashMap<u64, crate::events::protocol::table_map_event::TableMapEvent>>,
         table_cache_manager: Option<&TableCacheManager>,
     ) -> Result<BinlogEvent, ReError>;
-    
+
     /// Validate that this decoder can handle the given data
     fn can_decode(&self, event_type: u8, data: &[u8]) -> bool {
         self.event_type() == event_type && !data.is_empty()
     }
-    
+
     /// Get decoder version for compatibility checking
     fn version(&self) -> u32 {
         1
@@ -83,9 +83,10 @@ impl EventDecoderRegistry {
         let name = decoder.name().to_string();
         let version = decoder.version();
 
-        let mut decoders = self.decoders.write().map_err(|_| {
-            ReError::Error("Failed to acquire write lock on decoders".to_string())
-        })?;
+        let mut decoders = self
+            .decoders
+            .write()
+            .map_err(|_| ReError::Error("Failed to acquire write lock on decoders".to_string()))?;
 
         let entry = DecoderEntry {
             decoder,
@@ -107,7 +108,10 @@ impl EventDecoderRegistry {
         }
 
         // Add the decoder to the list for this event type
-        decoders.entry(event_type).or_insert_with(Vec::new).push(entry);
+        decoders
+            .entry(event_type)
+            .or_insert_with(Vec::new)
+            .push(entry);
 
         // Sort by priority (highest first)
         if let Some(decoder_list) = decoders.get_mut(&event_type) {
@@ -119,9 +123,10 @@ impl EventDecoderRegistry {
 
     /// Unregister a decoder by name and event type
     pub fn unregister_decoder(&self, event_type: u8, name: &str) -> Result<bool, ReError> {
-        let mut decoders = self.decoders.write().map_err(|_| {
-            ReError::Error("Failed to acquire write lock on decoders".to_string())
-        })?;
+        let mut decoders = self
+            .decoders
+            .write()
+            .map_err(|_| ReError::Error("Failed to acquire write lock on decoders".to_string()))?;
 
         if let Some(decoder_list) = decoders.get_mut(&event_type) {
             let original_len = decoder_list.len();
@@ -133,10 +138,15 @@ impl EventDecoderRegistry {
     }
 
     /// Get the best decoder for the given event type and data
-    pub fn get_decoder(&self, event_type: u8, data: &[u8]) -> Result<Option<&dyn EventDecoder>, ReError> {
-        let decoders = self.decoders.read().map_err(|_| {
-            ReError::Error("Failed to acquire read lock on decoders".to_string())
-        })?;
+    pub fn get_decoder(
+        &self,
+        event_type: u8,
+        data: &[u8],
+    ) -> Result<Option<&dyn EventDecoder>, ReError> {
+        let decoders = self
+            .decoders
+            .read()
+            .map_err(|_| ReError::Error("Failed to acquire read lock on decoders".to_string()))?;
 
         if let Some(decoder_list) = decoders.get(&event_type) {
             // Find the first decoder that can handle this data (they're sorted by priority)
@@ -175,7 +185,8 @@ impl EventDecoderRegistry {
     pub fn get_decoder_info(&self, event_type: u8) -> Vec<(String, DecoderPriority, u32)> {
         if let Ok(decoders) = self.decoders.read() {
             if let Some(decoder_list) = decoders.get(&event_type) {
-                return decoder_list.iter()
+                return decoder_list
+                    .iter()
                     .map(|entry| (entry.name.clone(), entry.priority, entry.version))
                     .collect();
             }
@@ -185,9 +196,10 @@ impl EventDecoderRegistry {
 
     /// Clear all registered decoders
     pub fn clear(&self) -> Result<(), ReError> {
-        let mut decoders = self.decoders.write().map_err(|_| {
-            ReError::Error("Failed to acquire write lock on decoders".to_string())
-        })?;
+        let mut decoders = self
+            .decoders
+            .write()
+            .map_err(|_| ReError::Error("Failed to acquire write lock on decoders".to_string()))?;
         decoders.clear();
         Ok(())
     }
@@ -217,20 +229,27 @@ impl EventDecoderRegistry {
             .with_operation("decode_event".to_string());
 
         // Get the appropriate decoder
-        let decoder = self.get_decoder(event_type, data)?
+        let decoder = self
+            .get_decoder(event_type, data)?
             .ok_or_else(|| ReError::unsupported_event_type(event_type, error_context.clone()))?;
 
         // Create cursor for parsing
         let mut cursor = Cursor::new(data);
 
         // Decode the event
-        decoder.decode(&mut cursor, header, context, table_map, table_cache_manager)
-            .map_err(|e| ReError::event_parse_error_with_source(
-                format!("Failed to decode event type 0x{:02x} using decoder {}", 
-                    event_type, decoder.name()),
-                error_context,
-                e
-            ))
+        decoder
+            .decode(&mut cursor, header, context, table_map, table_cache_manager)
+            .map_err(|e| {
+                ReError::event_parse_error_with_source(
+                    format!(
+                        "Failed to decode event type 0x{:02x} using decoder {}",
+                        event_type,
+                        decoder.name()
+                    ),
+                    error_context,
+                    e,
+                )
+            })
     }
 }
 
@@ -274,7 +293,9 @@ mod tests {
             _cursor: &mut Cursor<&[u8]>,
             _header: HeaderRef,
             _context: LogContextRef,
-            _table_map: Option<&HashMap<u64, crate::events::protocol::table_map_event::TableMapEvent>>,
+            _table_map: Option<
+                &HashMap<u64, crate::events::protocol::table_map_event::TableMapEvent>,
+            >,
             _table_cache_manager: Option<&TableCacheManager>,
         ) -> Result<BinlogEvent, ReError> {
             // Return a mock event for testing

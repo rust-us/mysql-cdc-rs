@@ -1,19 +1,19 @@
-use crate::events::event_header::Header;
-use crate::events::log_context::{ILogContext, LogContextRef};
+use crate::ast::query_parser::{QueryParser, TableInfo};
+use crate::decoder::table_cache_manager::TableCacheManager;
 use crate::events::declare::log_event::{LogEvent, QUERY_HEADER_LEN, QUERY_HEADER_MINIMAL_LEN};
+use crate::events::event_header::Header;
+use crate::events::event_raw::HeaderRef;
+use crate::events::log_context::{ILogContext, LogContextRef};
+use crate::events::protocol::table_map_event::TableMapEvent;
 use crate::events::query;
-use crate::utils::{extract_string};
+use crate::utils::extract_string;
 use crate::QueryStatusVar;
+use byteorder::{LittleEndian, ReadBytesExt};
+use bytes::Buf;
 use common::err::decode_error::ReError;
 use serde::Serialize;
 use std::collections::HashMap;
 use std::io::{Cursor, Read};
-use byteorder::{LittleEndian, ReadBytesExt};
-use bytes::Buf;
-use crate::ast::query_parser::{QueryParser, TableInfo};
-use crate::decoder::table_cache_manager::TableCacheManager;
-use crate::events::event_raw::HeaderRef;
-use crate::events::protocol::table_map_event::TableMapEvent;
 
 /// The maximum number of updated databases that a status of Query-log-event
 /// can carry. It can redefined within a range [1..
@@ -458,8 +458,14 @@ impl QueryEvent {
                 data_len
             } as u16;
             if status_vars_len > min {
-                let err = ReError::String("status_vars_length (".to_owned() + (status_vars_len as u16).to_string().as_str() + ") \
-                            > data_len (" + (data_len as u16).to_string().as_str() + ")");
+                let err = ReError::String(
+                    "status_vars_length (".to_owned()
+                        + (status_vars_len as u16).to_string().as_str()
+                        + ") \
+                            > data_len ("
+                        + (data_len as u16).to_string().as_str()
+                        + ")",
+                );
 
                 return Err(err);
             }
@@ -476,8 +482,7 @@ impl QueryEvent {
         let mut _status_vars = vec![0; status_vars_len as usize];
         cursor.read_exact(&mut _status_vars)?;
         let mut _raw_vars_cursor = Cursor::new(_status_vars.as_slice());
-        let status_vars =
-            QueryEvent::unpack_variables(&mut _raw_vars_cursor, compatiable_percona)?;
+        let status_vars = QueryEvent::unpack_variables(&mut _raw_vars_cursor, compatiable_percona)?;
         assert!(!_raw_vars_cursor.has_remaining());
 
         /* A 2nd variable part; this is common to all versions */
@@ -500,30 +505,31 @@ impl QueryEvent {
         let query = extract_string(&_query);
 
         let table_info = match QueryParser::new(query.clone()).parser_ddl_table_format() {
-            Ok(t) => {t}
-            Err(_) => {None}
+            Ok(t) => t,
+            Err(_) => None,
         };
 
         let checksum = cursor.read_u32::<LittleEndian>()?;
 
         Ok(QueryEvent {
-                header: Header::copy_and_get(header, checksum, HashMap::new()),
-                thread_id,
-                execution_time,
-                schema_length,
-                error_code,
-                status_vars_length: status_vars_len,
-                status_vars,
-                schema,
-                query,
-                checksum,
-                table_info
+            header: Header::copy_and_get(header, checksum, HashMap::new()),
+            thread_id,
+            execution_time,
+            schema_length,
+            error_code,
+            status_vars_length: status_vars_len,
+            status_vars,
+            schema,
+            query,
+            checksum,
+            table_info,
         })
     }
 
     fn unpack_variables(
         raw_vars: &mut Cursor<&[u8]>,
-        _compatiable_percona: bool) -> Result<Vec<QueryStatusVar>, ReError> {
+        _compatiable_percona: bool,
+    ) -> Result<Vec<QueryStatusVar>, ReError> {
         let mut rs = Vec::<QueryStatusVar>::new();
         while raw_vars.has_remaining() {
             let it = query::parse_status_var_cursor(raw_vars);

@@ -5,8 +5,8 @@ use tokio::task::JoinHandle;
 use tracing::{error, info, warn};
 
 use binlog::events::binlog_event::BinlogEvent;
-use common::err::CResult;
 use common::err::decode_error::ReError;
+use common::err::CResult;
 
 use crate::relay_log_server_machine::RelayLogServerMachine;
 
@@ -27,9 +27,7 @@ impl RelayLogServer {
             running: false,
             receiver_handle: None,
         }));
-        Self {
-            state,
-        }
+        Self { state }
     }
 
     /// 实例化，且开始监听Receiver
@@ -39,9 +37,7 @@ impl RelayLogServer {
             receiver_handle: None,
         }));
         Self::recv_event(Arc::clone(&state), rx)?;
-        Ok(Self {
-            state
-        })
+        Ok(Self { state })
     }
 
     /// 开启中继日志监听服务（监听上游binlog事件）
@@ -56,7 +52,9 @@ impl RelayLogServer {
             Err(ReError::Error(e.to_string()))
         })?;
         if s.running == true {
-            Err(ReError::String("The RelayLogServer is already running.".to_string()))
+            Err(ReError::String(
+                "The RelayLogServer is already running.".to_string(),
+            ))
         } else {
             let shard_state = Arc::clone(&state);
             // 开启一个task监听Receiver
@@ -72,7 +70,7 @@ impl RelayLogServer {
                             error!("Precess BinlogEvent: {:?}, err: {:?}", event, e);
                         }
                     }
-                };
+                }
                 warn!("binlog event sender closed, current receiving end is about to shutdown.");
                 let mut end_state = shard_state.lock().or_else(|e| {
                     error!("relay log server close err: {:?}", &e);
@@ -129,12 +127,8 @@ impl RelayLogServer {
 
     pub fn is_running(&self) -> CResult<bool> {
         return match self.state.lock() {
-            Ok(s) => {
-                Ok(s.running)
-            }
-            Err(e) => {
-                Err(ReError::String(e.to_string()))
-            }
+            Ok(s) => Ok(s.running),
+            Err(e) => Err(ReError::String(e.to_string())),
         };
     }
 }

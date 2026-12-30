@@ -167,7 +167,8 @@ impl PacketChannel {
 
     /// 写入单个协议分片
     fn write_fragment(&mut self, fragment: &[u8], seq_num: u8) -> CResult<()> {
-        self.stream.write_u24::<LittleEndian>(fragment.len() as u32)?;
+        self.stream
+            .write_u24::<LittleEndian>(fragment.len() as u32)?;
         self.stream.write_u8(seq_num)?;
         self.stream.write_all(fragment)?;
         Ok(())
@@ -223,7 +224,11 @@ impl PacketChannel {
             }
         };
 
-        let PacketChannel { stream, read_buffer, assembling } = self;
+        let PacketChannel {
+            stream,
+            read_buffer,
+            assembling,
+        } = self;
         match stream {
             ChannelStream::Tcp(tcp_stream) => {
                 let secure_stream = match tls_connector.connect(&domain, tcp_stream) {
@@ -357,7 +362,11 @@ mod test {
         // 第一次读取：只有一个半包 -> 读超时
         let first = channel.read_packet();
         let first_err = first.expect_err("first read should time out with a partial packet");
-        assert!(first_err.is_timeout(), "first error should be a read timeout: {:?}", first_err);
+        assert!(
+            first_err.is_timeout(),
+            "first error should be a read timeout: {:?}",
+            first_err
+        );
 
         // 后续读取：服务端补齐剩余字节前会持续超时；重试直至拼出完整包，
         // 这正是在 forward_events 中的处理方式(超时视为空闲并重试)。
@@ -367,7 +376,10 @@ mod test {
                 Ok(v) => break v,
                 Err(e) if e.is_timeout() => {
                     attempts += 1;
-                    assert!(attempts < 50, "packet never completed: partial bytes were lost");
+                    assert!(
+                        attempts < 50,
+                        "packet never completed: partial bytes were lost"
+                    );
                 }
                 Err(e) => panic!("unexpected error: {:?}", e),
             }
@@ -403,7 +415,9 @@ mod test {
             }
 
             // 分片 2: 长度 5 < 0xFFFFFF => 整包结束(序号递增)
-            socket.write_all(&[TAIL.len() as u8, 0x00, 0x00, 0x02]).unwrap();
+            socket
+                .write_all(&[TAIL.len() as u8, 0x00, 0x00, 0x02])
+                .unwrap();
             socket.write_all(TAIL).unwrap();
             socket.flush().unwrap();
             thread::sleep(Duration::from_millis(200));
@@ -414,16 +428,29 @@ mod test {
         options.port = port;
 
         let mut channel = PacketChannel::new(&options).unwrap();
-        let (packet, seq_num) = channel.read_packet().expect("multi-fragment packet should be reassembled");
+        let (packet, seq_num) = channel
+            .read_packet()
+            .expect("multi-fragment packet should be reassembled");
 
-        assert_eq!(MAX_BODY_LENGTH + TAIL.len(), packet.len(), "reassembled size mismatch");
+        assert_eq!(
+            MAX_BODY_LENGTH + TAIL.len(),
+            packet.len(),
+            "reassembled size mismatch"
+        );
         assert_eq!(0x02, seq_num, "seq num should be the last fragment's");
         assert!(
             packet[..MAX_BODY_LENGTH].iter().all(|b| *b == 0x41),
             "first fragment content corrupted"
         );
-        assert_eq!(TAIL.to_vec(), packet[MAX_BODY_LENGTH..].to_vec(), "last fragment lost");
-        assert!(channel.assembling.is_none(), "assembling state should be cleared");
+        assert_eq!(
+            TAIL.to_vec(),
+            packet[MAX_BODY_LENGTH..].to_vec(),
+            "last fragment lost"
+        );
+        assert!(
+            channel.assembling.is_none(),
+            "assembling state should be cleared"
+        );
 
         server.join().unwrap();
     }
@@ -443,7 +470,9 @@ mod test {
             loop {
                 let mut header = [0u8; 4];
                 socket.read_exact(&mut header).unwrap();
-                let len = (header[0] as usize) | ((header[1] as usize) << 8) | ((header[2] as usize) << 16);
+                let len = (header[0] as usize)
+                    | ((header[1] as usize) << 8)
+                    | ((header[2] as usize) << 16);
                 let mut payload = vec![0u8; len];
                 socket.read_exact(&mut payload).unwrap();
                 total.extend_from_slice(&payload);
@@ -466,8 +495,18 @@ mod test {
 
         let (total, fragments, last_len) = server.join().unwrap();
         assert_eq!(2, fragments, "payload should be split into 2 fragments");
-        assert_eq!(5, last_len, "last fragment must be shorter than MAX_BODY_LENGTH");
-        assert_eq!(payload.len(), total.len(), "payload size mismatch after split");
-        assert!(total.iter().all(|b| *b == 0x42), "payload content corrupted");
+        assert_eq!(
+            5, last_len,
+            "last fragment must be shorter than MAX_BODY_LENGTH"
+        );
+        assert_eq!(
+            payload.len(),
+            total.len(),
+            "payload size mismatch after split"
+        );
+        assert!(
+            total.iter().all(|b| *b == 0x42),
+            "payload content corrupted"
+        );
     }
 }

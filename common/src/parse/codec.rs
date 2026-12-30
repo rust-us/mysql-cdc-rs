@@ -1,6 +1,6 @@
+use crate::err::decode_error::{Needed, ReError};
+use crate::parse::parse::InputBuf;
 use bytes::BytesMut;
-use crate::err::decode_error::{ReError, Needed};
-use crate::parse::parse::{InputBuf};
 
 /// Decode 结果集定义
 pub type DecodeResult<T> = Result<T, ReError>;
@@ -71,7 +71,10 @@ macro_rules! custom_impl {
             }
         }
 
-        impl<I: InputBuf> Decode<I> for $name where ReError: From<Needed> {
+        impl<I: InputBuf> Decode<I> for $name
+        where
+            ReError: From<Needed>,
+        {
             fn decode(input: &mut I) -> Result<Self, ReError> {
                 Ok(Self(input.read_array()?))
             }

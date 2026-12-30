@@ -1,16 +1,15 @@
-
 #[cfg(test)]
 mod test_normal {
-    
-    
+
+    use common::binlog::column::column_value::SrcColumnValue::{
+        BigInt, Int, MediumInt, SmallInt, TinyInt,
+    };
     use tracing::debug;
-    use common::binlog::column::column_value::SrcColumnValue::{BigInt, Int, MediumInt, SmallInt, TinyInt};
-    
-    
+
     use binlog::events::binlog_event::BinlogEvent::{DeleteRows, TableMap, UpdateRows, WriteRows};
-    use binlog::factory::event_factory::{EventFactory, EventReaderOption, IEventFactory};
     use binlog::events::protocol::delete_rows_v12_event::DeleteRowsEvent;
-    
+    use binlog::factory::event_factory::{EventFactory, EventReaderOption, IEventFactory};
+
     use binlog::events::protocol::table_map_event::TableMapEvent;
     use binlog::events::protocol::update_rows_v12_event::UpdateRowsEvent;
     use binlog::events::protocol::write_rows_v12_event::WriteRowsEvent;
@@ -26,18 +25,22 @@ mod test_normal {
 
     #[test]
     fn test_table_map_event_write_rows_log_event() {
-        let input = include_bytes!("../../events/8.0/19_30_Table_map_event_Write_rows_log_event/binlog.000018");
+        let input = include_bytes!(
+            "../../events/8.0/19_30_Table_map_event_Write_rows_log_event/binlog.000018"
+        );
         let mut factory = EventFactory::new(false);
-        let (_remain, output) = factory.parser_bytes(input, &EventReaderOption::default()).unwrap();
+        let (_remain, output) = factory
+            .parser_bytes(input, &EventReaderOption::default())
+            .unwrap();
 
         match output.get(8).unwrap() {
-            TableMap(TableMapEvent{
-                         table_id,
-                         flags,
-                         table_name,
-                         column_metadata,
-                      ..
-                  })  => {
+            TableMap(TableMapEvent {
+                table_id,
+                flags,
+                table_name,
+                column_metadata,
+                ..
+            }) => {
                 assert_eq!(*table_id, 90);
                 assert_eq!(*flags, 1);
                 assert_eq!(*table_name, "int_table");
@@ -47,13 +50,13 @@ mod test_normal {
         }
 
         match output.get(9).unwrap() {
-            WriteRows(WriteRowsEvent{
-                          table_id,
-                          columns_number,
-                          columns_present: _,
-                          rows: _,
-                      ..
-                  })  => {
+            WriteRows(WriteRowsEvent {
+                table_id,
+                columns_number,
+                columns_present: _,
+                rows: _,
+                ..
+            }) => {
                 assert_eq!(*table_id, 90);
                 assert_eq!(*columns_number, 6);
             }
@@ -65,7 +68,9 @@ mod test_normal {
     fn test_update_rows_log_event() {
         let input = include_bytes!("../../events/8.0/31_update_rows_v2/binlog.000001");
         let mut factory = EventFactory::new(false);
-        let (_remain, output) = factory.parser_bytes(input, &EventReaderOption::default()).unwrap();
+        let (_remain, output) = factory
+            .parser_bytes(input, &EventReaderOption::default())
+            .unwrap();
 
         // values
         let before_update: RowData = RowData {
@@ -89,18 +94,16 @@ mod test_normal {
             ],
         };
         let row = UpdateRowData::new(before_update, after_update);
-        let values = vec![
-            row
-        ];
+        let values = vec![row];
 
         match output.get(13).unwrap() {
-            TableMap(TableMapEvent{
-                         table_id,
-                         flags,
-                         table_name,
-                         column_metadata,
-                      ..
-                  })  => {
+            TableMap(TableMapEvent {
+                table_id,
+                flags,
+                table_name,
+                column_metadata,
+                ..
+            }) => {
                 assert_eq!(*table_id, 91);
                 assert_eq!(*flags, 1);
                 assert_eq!(*table_name, "int_table");
@@ -110,14 +113,14 @@ mod test_normal {
         }
 
         match output.get(14).unwrap() {
-            UpdateRows(UpdateRowsEvent{
-                          table_id,
-                          columns_number,
-                          before_image_bits,
-                          after_image_bits,
-                          rows,
-                      ..
-                  })  => {
+            UpdateRows(UpdateRowsEvent {
+                table_id,
+                columns_number,
+                before_image_bits,
+                after_image_bits,
+                rows,
+                ..
+            }) => {
                 assert_eq!(*table_id, 91);
                 assert_eq!(*columns_number, 6);
                 assert_eq!(*before_image_bits, vec![true, true, true, true, true, true]);
@@ -137,7 +140,9 @@ mod test_normal {
     fn test_delete_rows_log_event() {
         let input = include_bytes!("../../events/8.0/32_delete_rows_v2/binlog.000001");
         let mut factory = EventFactory::new(false);
-        let (_remain, output) = factory.parser_bytes(input, &EventReaderOption::default()).unwrap();
+        let (_remain, output) = factory
+            .parser_bytes(input, &EventReaderOption::default())
+            .unwrap();
 
         // values
         let delete: RowData = RowData {
@@ -150,18 +155,16 @@ mod test_normal {
                 Some(TinyInt(1)),
             ],
         };
-        let delete_val = vec![
-            delete
-        ];
+        let delete_val = vec![delete];
 
         match output.get(18).unwrap() {
-            TableMap(TableMapEvent{
-                         table_id,
-                         flags,
-                         table_name,
-                         column_metadata,
-                      ..
-                  })  => {
+            TableMap(TableMapEvent {
+                table_id,
+                flags,
+                table_name,
+                column_metadata,
+                ..
+            }) => {
                 assert_eq!(*table_id, 91);
                 assert_eq!(*flags, 1);
                 assert_eq!(*table_name, "int_table");
@@ -171,17 +174,20 @@ mod test_normal {
         }
 
         match output.get(19).unwrap() {
-            DeleteRows(DeleteRowsEvent{
-                          table_id,
-                          columns_number,
-                           flags: _,
-                           deleted_image_bits,
-                          rows,
-                      ..
-                  })  => {
+            DeleteRows(DeleteRowsEvent {
+                table_id,
+                columns_number,
+                flags: _,
+                deleted_image_bits,
+                rows,
+                ..
+            }) => {
                 assert_eq!(*table_id, 91);
                 assert_eq!(*columns_number, 6);
-                assert_eq!(*deleted_image_bits, vec![true, true, true, true, true, true]);
+                assert_eq!(
+                    *deleted_image_bits,
+                    vec![true, true, true, true, true, true]
+                );
 
                 let rows_ = rows.clone();
                 let len = &delete_val.len();
@@ -192,5 +198,4 @@ mod test_normal {
             _ => panic!("should DeleteRowsEvent"),
         }
     }
-
 }

@@ -74,18 +74,18 @@ impl Default for EventFlag {
 
 impl From<u16> for EventFlag {
     fn from(f: u16) -> Self {
-         EventFlag {
-             in_use: (f >> 0) % 2 == 1,
-             forced_rotate: (f >> 1) % 2 == 1,
-             thread_specific: (f >> 2) % 2 == 1,
-             suppress_use: (f >> 3) % 2 == 1,
-             update_table_map_version: (f >> 4) % 2 == 1,
-             artificial: (f >> 5) % 2 == 1,
-             relay_log: (f >> 6) % 2 == 1,
-             ignorable: (f >> 7) % 2 == 1,
-             no_filter: (f >> 8) % 2 == 1,
-             mts_isolate: (f >> 9) % 2 == 1,
-         }
+        EventFlag {
+            in_use: (f >> 0) % 2 == 1,
+            forced_rotate: (f >> 1) % 2 == 1,
+            thread_specific: (f >> 2) % 2 == 1,
+            suppress_use: (f >> 3) % 2 == 1,
+            update_table_map_version: (f >> 4) % 2 == 1,
+            artificial: (f >> 5) % 2 == 1,
+            relay_log: (f >> 6) % 2 == 1,
+            ignorable: (f >> 7) % 2 == 1,
+            no_filter: (f >> 8) % 2 == 1,
+            mts_isolate: (f >> 9) % 2 == 1,
+        }
     }
 }
 

@@ -1,9 +1,9 @@
+use hex::FromHexError;
 use std::fmt::Display;
-use std::{fmt, io};
 use std::num::ParseIntError;
 use std::str::Utf8Error;
 use std::string::FromUtf8Error;
-use hex::FromHexError;
+use std::{fmt, io};
 
 /// Enhanced error context for better error reporting and debugging
 #[derive(Debug, Clone)]
@@ -156,18 +156,32 @@ pub enum ReError {
 impl Display for ReError {
     fn fmt(&self, f: &mut std::fmt::Formatter) -> fmt::Result {
         match self {
-            ReError::BUG(s) | ReError::Error(s) | ReError::ASTParserError(s)
-            | ReError::ConnectionError(s) | ReError::String(s) | ReError::Failure(s)
-            | ReError::ConfigFileParseErr(s) | ReError::TableSchemaIntoErr(s) | ReError::RcMysqlUrlErr(s)
-            | ReError::RcMysqlQueryErr(s) | ReError::OpRaftErr(s) | ReError::MysqlQueryErr(s)
-            | ReError::OpTableNotExistErr(s) | ReError::OpSchemaNotExistErr(s) | ReError::OpMetadataErr(s)
+            ReError::BUG(s)
+            | ReError::Error(s)
+            | ReError::ASTParserError(s)
+            | ReError::ConnectionError(s)
+            | ReError::String(s)
+            | ReError::Failure(s)
+            | ReError::ConfigFileParseErr(s)
+            | ReError::TableSchemaIntoErr(s)
+            | ReError::RcMysqlUrlErr(s)
+            | ReError::RcMysqlQueryErr(s)
+            | ReError::OpRaftErr(s)
+            | ReError::MysqlQueryErr(s)
+            | ReError::OpTableNotExistErr(s)
+            | ReError::OpSchemaNotExistErr(s)
+            | ReError::OpMetadataErr(s)
             | ReError::MetadataMockErr(s) => {
                 write!(f, "{}", s)
             }
             ReError::Incomplete(n) => {
                 write!(f, "{}", n)
             }
-            ReError::EventParseError { message, context, source } => {
+            ReError::EventParseError {
+                message,
+                context,
+                source,
+            } => {
                 write!(f, "Event parse error: {}", message)?;
                 if let Some(pos) = context.position {
                     write!(f, " at position {}", pos)?;
@@ -189,14 +203,22 @@ impl Display for ReError {
                 }
                 Ok(())
             }
-            ReError::UnsupportedEventType { event_type, context } => {
+            ReError::UnsupportedEventType {
+                event_type,
+                context,
+            } => {
                 write!(f, "Unsupported event type: 0x{:02x}", event_type)?;
                 if let Some(pos) = context.position {
                     write!(f, " at position {}", pos)?;
                 }
                 Ok(())
             }
-            ReError::InvalidDataFormat { message, context, expected_length, actual_length } => {
+            ReError::InvalidDataFormat {
+                message,
+                context,
+                expected_length,
+                actual_length,
+            } => {
                 write!(f, "Invalid data format: {}", message)?;
                 if let Some(expected) = expected_length {
                     if let Some(actual) = actual_length {
@@ -210,8 +232,16 @@ impl Display for ReError {
                 }
                 Ok(())
             }
-            ReError::ChecksumMismatch { expected, actual, context } => {
-                write!(f, "Checksum mismatch: expected 0x{:08x}, got 0x{:08x}", expected, actual)?;
+            ReError::ChecksumMismatch {
+                expected,
+                actual,
+                context,
+            } => {
+                write!(
+                    f,
+                    "Checksum mismatch: expected 0x{:08x}, got 0x{:08x}",
+                    expected, actual
+                )?;
                 if let Some(pos) = context.position {
                     write!(f, " at position {}", pos)?;
                 }
@@ -224,7 +254,11 @@ impl Display for ReError {
                 }
                 Ok(())
             }
-            ReError::MemoryLimitExceeded { current, limit, context } => {
+            ReError::MemoryLimitExceeded {
+                current,
+                limit,
+                context,
+            } => {
                 write!(f, "Memory limit exceeded: {} > {}", current, limit)?;
                 if let Some(pos) = context.position {
                     write!(f, " at position {}", pos)?;
@@ -328,9 +362,12 @@ impl ReError {
     pub fn is_error(&self) -> bool {
         match self {
             ReError::BUG(_) | ReError::Failure(_) => true,
-            ReError::EventParseError { .. } | ReError::UnsupportedEventType { .. } |
-            ReError::InvalidDataFormat { .. } | ReError::ChecksumMismatch { .. } |
-            ReError::TableMapNotFound { .. } | ReError::MemoryLimitExceeded { .. } => true,
+            ReError::EventParseError { .. }
+            | ReError::UnsupportedEventType { .. }
+            | ReError::InvalidDataFormat { .. }
+            | ReError::ChecksumMismatch { .. }
+            | ReError::TableMapNotFound { .. }
+            | ReError::MemoryLimitExceeded { .. } => true,
             _ => false,
         }
     }
@@ -370,7 +407,11 @@ impl ReError {
     }
 
     /// Create an event parse error with source error
-    pub fn event_parse_error_with_source(message: String, context: ErrorContext, source: ReError) -> Self {
+    pub fn event_parse_error_with_source(
+        message: String,
+        context: ErrorContext,
+        source: ReError,
+    ) -> Self {
         ReError::EventParseError {
             message,
             context,
@@ -422,10 +463,7 @@ impl ReError {
 
     /// Create a table map not found error
     pub fn table_map_not_found(table_id: u64, context: ErrorContext) -> Self {
-        ReError::TableMapNotFound {
-            table_id,
-            context,
-        }
+        ReError::TableMapNotFound { table_id, context }
     }
 
     /// Create a memory limit exceeded error
@@ -440,12 +478,12 @@ impl ReError {
     /// Get the error context if available
     pub fn get_context(&self) -> Option<&ErrorContext> {
         match self {
-            ReError::EventParseError { context, .. } |
-            ReError::UnsupportedEventType { context, .. } |
-            ReError::InvalidDataFormat { context, .. } |
-            ReError::ChecksumMismatch { context, .. } |
-            ReError::TableMapNotFound { context, .. } |
-            ReError::MemoryLimitExceeded { context, .. } => Some(context),
+            ReError::EventParseError { context, .. }
+            | ReError::UnsupportedEventType { context, .. }
+            | ReError::InvalidDataFormat { context, .. }
+            | ReError::ChecksumMismatch { context, .. }
+            | ReError::TableMapNotFound { context, .. }
+            | ReError::MemoryLimitExceeded { context, .. } => Some(context),
             _ => None,
         }
     }

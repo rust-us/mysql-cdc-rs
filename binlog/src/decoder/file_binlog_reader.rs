@@ -1,18 +1,18 @@
+use crate::decoder::binlog_decoder::BinlogReader;
+use crate::decoder::event_decoder::LogEventDecoder;
+use crate::events::binlog_event::BinlogEvent;
+use crate::events::event_header::{Header, HEADER_LEN};
+use crate::events::log_context::{ILogContext, LogContext, LogContextRef};
+use crate::events::log_position::LogFilePosition;
+use crate::events::protocol::format_description_log_event::LOG_EVENT_HEADER_LEN;
+use common::binlog::PAYLOAD_BUFFER_SIZE;
+use common::err::decode_error::ReError;
 use std::cell::RefCell;
 use std::collections::VecDeque;
 use std::fs::File;
 use std::io::{ErrorKind, Read};
 use std::path::Path;
 use std::rc::Rc;
-use common::binlog::PAYLOAD_BUFFER_SIZE;
-use common::err::decode_error::{ReError};
-use crate::decoder::binlog_decoder::{BinlogReader};
-use crate::decoder::event_decoder::{LogEventDecoder};
-use crate::events::binlog_event::BinlogEvent;
-use crate::events::event_header::{Header, HEADER_LEN};
-use crate::events::log_context::{ILogContext, LogContext, LogContextRef};
-use crate::events::log_position::LogFilePosition;
-use crate::events::protocol::format_description_log_event::LOG_EVENT_HEADER_LEN;
 
 /// Reads binlog events from a stream.
 #[derive(Debug)]
@@ -34,7 +34,10 @@ pub struct FileBinlogReader {
 
 impl BinlogReader<File, (Header, BinlogEvent)> for FileBinlogReader {
     #[inline]
-    fn new(context: LogContextRef, skip_magic_buffer: bool) -> Result<Self, ReError> where Self: Sized {
+    fn new(context: LogContextRef, skip_magic_buffer: bool) -> Result<Self, ReError>
+    where
+        Self: Sized,
+    {
         let none = File::create(Path::new("tmp")).unwrap();
 
         Ok(Self {
@@ -50,7 +53,7 @@ impl BinlogReader<File, (Header, BinlogEvent)> for FileBinlogReader {
 
     #[inline]
     fn new_without_context(skip_magic_buffer: bool) -> Result<(Self, LogContextRef), ReError> {
-        let _context:LogContext = LogContext::new(LogFilePosition::new("test_demo"));
+        let _context: LogContext = LogContext::new(LogFilePosition::new("test_demo"));
         let context = Rc::new(RefCell::new(_context));
 
         let rs = BinlogReader::new(context.clone(), skip_magic_buffer).unwrap();
@@ -59,7 +62,10 @@ impl BinlogReader<File, (Header, BinlogEvent)> for FileBinlogReader {
     }
 
     #[inline]
-    fn read_events(&mut self, mut source: File) -> Box<dyn Iterator<Item=Result<(Header, BinlogEvent), ReError>>> {
+    fn read_events(
+        &mut self,
+        mut source: File,
+    ) -> Box<dyn Iterator<Item = Result<(Header, BinlogEvent), ReError>>> {
         if !self.skip_magic_buffer {
             // Parse magic
             let mut magic_buffer = vec![0; HEADER_LEN as usize];
@@ -129,13 +135,15 @@ impl FileBinlogReaderIterator {
             let mut full_packet: Vec<u8> = vec![0; payload_length];
             self.stream.read_exact(&mut full_packet)?;
 
-            self.decoder.event_parse(&full_packet, header_ref, self.context.clone())?
+            self.decoder
+                .event_parse(&full_packet, header_ref, self.context.clone())?
         } else {
             // 从缓冲区中取空字节数组，用于读取事件的完整大小
             let slice = &mut self.payload_buffer[0..payload_length];
             self.stream.read_exact(slice)?;
 
-            self.decoder.event_parse(slice, header_ref, self.context.clone())?
+            self.decoder
+                .event_parse(slice, header_ref, self.context.clone())?
         };
 
         // 压缩事务展开出的其余事件排入队列，由 next() 依次交付
@@ -146,7 +154,6 @@ impl FileBinlogReaderIterator {
         Ok((header, binlog_event))
     }
 }
-
 
 impl Iterator for FileBinlogReaderIterator {
     type Item = Result<(Header, BinlogEvent), ReError>;
@@ -172,13 +179,13 @@ impl Iterator for FileBinlogReaderIterator {
                 } else {
                     Some(Err(error))
                 }
-            },
+            }
             Ok((header, event)) => {
                 self.index += 1;
                 self.context.borrow_mut().add_log_stat(event.len() as usize);
 
                 Some(Ok((header, event)))
             }
-        }
+        };
     }
 }

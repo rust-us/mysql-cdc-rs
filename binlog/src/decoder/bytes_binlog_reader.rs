@@ -1,16 +1,16 @@
+use crate::decoder::binlog_decoder::BinlogReader;
+use crate::decoder::event_decoder::LogEventDecoder;
+use crate::events::binlog_event::BinlogEvent;
+use crate::events::event_header::Header;
+use crate::events::event_raw::EventRaw;
+use crate::events::log_context::{ILogContext, LogContext, LogContextRef};
+use crate::events::log_position::LogFilePosition;
+use common::err::decode_error::ReError;
 use std::cell::RefCell;
 use std::io::ErrorKind;
 use std::rc::Rc;
 use std::sync::Arc;
 use std::vec::IntoIter;
-use common::err::decode_error::ReError;
-use crate::decoder::binlog_decoder::{BinlogReader};
-use crate::decoder::event_decoder::{LogEventDecoder};
-use crate::events::binlog_event::BinlogEvent;
-use crate::events::event_raw::EventRaw;
-use crate::events::event_header::Header;
-use crate::events::log_context::{ILogContext, LogContext, LogContextRef};
-use crate::events::log_position::LogFilePosition;
 
 /// Reads binlog events from a stream.
 #[derive(Debug, Clone)]
@@ -44,7 +44,10 @@ impl BinlogReader<&[u8], BinlogEvent> for BytesBinlogReader {
     ///
     /// ```
     #[inline]
-    fn new(context: LogContextRef, skip_magic_buffer: bool) -> Result<Self, ReError> where Self: Sized {
+    fn new(context: LogContextRef, skip_magic_buffer: bool) -> Result<Self, ReError>
+    where
+        Self: Sized,
+    {
         let event_raw_list = Vec::new();
 
         Ok(Self {
@@ -58,7 +61,7 @@ impl BinlogReader<&[u8], BinlogEvent> for BytesBinlogReader {
 
     #[inline]
     fn new_without_context(skip_magic_buffer: bool) -> Result<(Self, LogContextRef), ReError> {
-        let _context:LogContext = LogContext::new(LogFilePosition::new("BytesBinlogReader"));
+        let _context: LogContext = LogContext::new(LogFilePosition::new("BytesBinlogReader"));
         let context = Rc::new(RefCell::new(_context));
 
         let decoder = BinlogReader::new(context.clone(), skip_magic_buffer).unwrap();
@@ -67,7 +70,10 @@ impl BinlogReader<&[u8], BinlogEvent> for BytesBinlogReader {
     }
 
     #[inline]
-    fn read_events(&mut self, stream: &[u8]) -> Box<dyn Iterator<Item=Result<BinlogEvent, ReError>>> {
+    fn read_events(
+        &mut self,
+        stream: &[u8],
+    ) -> Box<dyn Iterator<Item = Result<BinlogEvent, ReError>>> {
         self.source_bytes = if !self.skip_magic_buffer {
             let (i, _) = Header::check_start(stream).unwrap();
             self.skip_magic_buffer = true;
@@ -77,7 +83,8 @@ impl BinlogReader<&[u8], BinlogEvent> for BytesBinlogReader {
             stream.to_vec()
         };
 
-        let (remaining_bytes, event_raws) = EventRaw::steam_to_event_raw(&self.source_bytes, self.context.clone()).unwrap();
+        let (remaining_bytes, event_raws) =
+            EventRaw::steam_to_event_raw(&self.source_bytes, self.context.clone()).unwrap();
         self.source_bytes = remaining_bytes;
         self.event_raw_iter = Arc::new(event_raws.clone().into_iter());
 
@@ -86,17 +93,22 @@ impl BinlogReader<&[u8], BinlogEvent> for BytesBinlogReader {
         for event_raw in &event_raws {
             let header = event_raw.get_header();
             let full_packet = event_raw.get_payload();
-            match self.decoder.event_parse(full_packet, header.clone(), self.context.clone()) {
+            match self
+                .decoder
+                .event_parse(full_packet, header.clone(), self.context.clone())
+            {
                 Ok(event) => {
                     self.context.borrow_mut().add_log_stat(event.len() as usize);
                     events.push(Ok(event));
 
                     // TRANSACTION_PAYLOAD_EVENT 展开出的后续事件
                     while let Some(pending) = self.decoder.pop_pending_event() {
-                        self.context.borrow_mut().add_log_stat(pending.len() as usize);
+                        self.context
+                            .borrow_mut()
+                            .add_log_stat(pending.len() as usize);
                         events.push(Ok(pending));
                     }
-                },
+                }
                 Err(error) => {
                     if let ReError::IoError(io_error) = &error {
                         if let ErrorKind::UnexpectedEof = io_error.kind() {
@@ -124,7 +136,6 @@ impl BytesBinlogReader {
         self.source_bytes.clone()
     }
 }
-
 
 #[allow(dead_code)]
 struct BytesBinlogReaderIterator {
@@ -162,7 +173,9 @@ impl Iterator for BytesBinlogReaderIterator {
 
         let header = event_raw.get_header();
         let full_packet = event_raw.get_payload();
-        let result = self.decoder.event_parse(full_packet, header.clone(), self.context.clone());
+        let result = self
+            .decoder
+            .event_parse(full_packet, header.clone(), self.context.clone());
 
         match result {
             Err(error) => {
@@ -175,7 +188,7 @@ impl Iterator for BytesBinlogReaderIterator {
                 } else {
                     Some(Err(error))
                 }
-            },
+            }
             Ok(data) => {
                 self.index += 1;
                 self.context.borrow_mut().add_log_stat(data.len() as usize);

@@ -1,23 +1,23 @@
-use crate::events::event_header::Header;
-use crate::events::log_context::{ILogContext, LogContextRef};
+use crate::decoder::table_cache_manager::TableCacheManager;
 use crate::events::declare::log_event::LogEvent;
+use crate::events::declare::rows_log_event::RowsLogEvent;
+use crate::events::event_header::Header;
+use crate::events::event_raw::HeaderRef;
+use crate::events::log_context::{ILogContext, LogContextRef};
 use crate::events::protocol::table_map_event::TableMapEvent;
-use crate::row::row_data::{RowData};
 use crate::row::parser::{parse_head, RowParser};
+use crate::row::row_data::RowData;
 use crate::row::rows;
 use crate::row::rows::{RowEventVersion, STMT_END_F};
-use crate::utils::{read_bitmap_little_endian};
+use crate::utils::read_bitmap_little_endian;
 use byteorder::{LittleEndian, ReadBytesExt};
 use bytes::Buf;
+use common::binlog::column::column_type::SrcColumnType;
 use common::err::decode_error::{Needed, ReError};
+use dashmap::mapref::one::Ref;
 use serde::Serialize;
 use std::collections::HashMap;
 use std::io::{Cursor, Read};
-use dashmap::mapref::one::Ref;
-use common::binlog::column::column_type::SrcColumnType;
-use crate::decoder::table_cache_manager::TableCacheManager;
-use crate::events::declare::rows_log_event::RowsLogEvent;
-use crate::events::event_raw::HeaderRef;
 
 /// ```text
 ///                          Binary_log_event
@@ -120,12 +120,13 @@ impl RowsLogEvent for WriteRowsEvent {
         {
             let mut context_borrow = context.borrow_mut();
 
-            let table: Option<Ref<u64, TableMapEvent>>  = context_borrow.get_table(&table_id);
+            let table: Option<Ref<u64, TableMapEvent>> = context_borrow.get_table(&table_id);
 
             if table.is_none() {
-                return Err(ReError::Incomplete(Needed::InvalidData(
-                    format!("not found tableId error, tableId: {}", table_id)
-                )));
+                return Err(ReError::Incomplete(Needed::InvalidData(format!(
+                    "not found tableId error, tableId: {}",
+                    table_id
+                ))));
             }
 
             let new_table = TableMapEvent::copy(table.unwrap().value());
@@ -195,18 +196,19 @@ impl LogEvent for WriteRowsEvent {
         cursor.read_exact(&mut rows_data_vec)?;
 
         let mut rows_data_cursor = Cursor::new(rows_data_vec.as_slice());
-        
+
         // Create a row parser with default cache size
         let mut row_parser = RowParser::with_default_cache();
-        
+
         // Register table maps from the provided table_map
         if let Some(table_maps) = table_map {
             for (tid, tmap) in table_maps {
                 row_parser.register_table_map(*tid, tmap.clone())?;
             }
         }
-        
-        let rows = row_parser.parse_row_data_list(&mut rows_data_cursor, table_id, &columns_present);
+
+        let rows =
+            row_parser.parse_row_data_list(&mut rows_data_cursor, table_id, &columns_present);
 
         let checksum = cursor.read_u32::<LittleEndian>()?;
 

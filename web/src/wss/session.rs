@@ -1,9 +1,9 @@
-use std::sync::{Arc, Mutex};
 use binlog::binlog_server::BinlogServer;
 use common::config::BinlogConfig;
 use common::err::decode_error::ReError;
 use common::server::Server;
 use connection::binlog::binlog_subscribe::{BinlogSubscribe, SubscribeOptions};
+use std::sync::{Arc, Mutex};
 
 pub type WssSessionRef = Arc<Mutex<WssSession>>;
 
@@ -19,8 +19,8 @@ impl Default for WssSession {
         let binlog_config = BinlogConfig::default();
 
         let _binlog_server = BinlogServer::new();
-        let _binlog_subscribe= BinlogSubscribe::new(false, binlog_config,
-                                                   SubscribeOptions::default());
+        let _binlog_subscribe =
+            BinlogSubscribe::new(false, binlog_config, SubscribeOptions::default());
 
         WssSession {
             // binlog_server,

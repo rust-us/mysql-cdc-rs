@@ -1,11 +1,11 @@
-use std::io::Cursor;
-use byteorder::{BigEndian, LittleEndian, ReadBytesExt};
-use common::err::decode_error::ReError;
-use common::binlog::column::column_type::SrcColumnType;
-use common::binlog::column::column_value::{Date, DateTime, Time};
 use crate::column::column_metadata::ColumnMetadata;
 use crate::column::column_value_unified::ColumnValue;
 use crate::column::type_decoder::TypeDecoder;
+use byteorder::{BigEndian, LittleEndian, ReadBytesExt};
+use common::binlog::column::column_type::SrcColumnType;
+use common::binlog::column::column_value::{Date, DateTime, Time};
+use common::err::decode_error::ReError;
+use std::io::Cursor;
 
 /// Decoder for YEAR type
 pub struct YearDecoder;
@@ -17,7 +17,11 @@ impl YearDecoder {
 }
 
 impl TypeDecoder for YearDecoder {
-    fn decode(&self, cursor: &mut Cursor<&[u8]>, _metadata: &ColumnMetadata) -> Result<ColumnValue, ReError> {
+    fn decode(
+        &self,
+        cursor: &mut Cursor<&[u8]>,
+        _metadata: &ColumnMetadata,
+    ) -> Result<ColumnValue, ReError> {
         let year = 1900 + cursor.read_u8()? as u16;
         Ok(ColumnValue::Year(year))
     }
@@ -45,7 +49,11 @@ impl DateDecoder {
 }
 
 impl TypeDecoder for DateDecoder {
-    fn decode(&self, cursor: &mut Cursor<&[u8]>, _metadata: &ColumnMetadata) -> Result<ColumnValue, ReError> {
+    fn decode(
+        &self,
+        cursor: &mut Cursor<&[u8]>,
+        _metadata: &ColumnMetadata,
+    ) -> Result<ColumnValue, ReError> {
         let value = cursor.read_u24::<LittleEndian>()?;
 
         // Bits 1-5 store the day. Bits 6-9 store the month. The remaining bits store the year.
@@ -85,7 +93,11 @@ impl TimeDecoder {
 }
 
 impl TypeDecoder for TimeDecoder {
-    fn decode(&self, cursor: &mut Cursor<&[u8]>, _metadata: &ColumnMetadata) -> Result<ColumnValue, ReError> {
+    fn decode(
+        &self,
+        cursor: &mut Cursor<&[u8]>,
+        _metadata: &ColumnMetadata,
+    ) -> Result<ColumnValue, ReError> {
         let mut value = (cursor.read_i24::<LittleEndian>()? << 8) >> 8;
 
         if value < 0 {
@@ -133,7 +145,11 @@ impl Time2Decoder {
 }
 
 impl TypeDecoder for Time2Decoder {
-    fn decode(&self, cursor: &mut Cursor<&[u8]>, metadata: &ColumnMetadata) -> Result<ColumnValue, ReError> {
+    fn decode(
+        &self,
+        cursor: &mut Cursor<&[u8]>,
+        metadata: &ColumnMetadata,
+    ) -> Result<ColumnValue, ReError> {
         let value = cursor.read_u24::<BigEndian>()?;
         let millis = parse_fractional_part(cursor, metadata.metadata)? / 1000;
 
@@ -178,7 +194,11 @@ impl DateTimeDecoder {
 }
 
 impl TypeDecoder for DateTimeDecoder {
-    fn decode(&self, cursor: &mut Cursor<&[u8]>, _metadata: &ColumnMetadata) -> Result<ColumnValue, ReError> {
+    fn decode(
+        &self,
+        cursor: &mut Cursor<&[u8]>,
+        _metadata: &ColumnMetadata,
+    ) -> Result<ColumnValue, ReError> {
         let mut value = cursor.read_u64::<LittleEndian>()?;
         let second = value % 100;
         value = value / 100;
@@ -228,7 +248,11 @@ impl DateTime2Decoder {
 }
 
 impl TypeDecoder for DateTime2Decoder {
-    fn decode(&self, cursor: &mut Cursor<&[u8]>, metadata: &ColumnMetadata) -> Result<ColumnValue, ReError> {
+    fn decode(
+        &self,
+        cursor: &mut Cursor<&[u8]>,
+        metadata: &ColumnMetadata,
+    ) -> Result<ColumnValue, ReError> {
         let value = cursor.read_uint::<BigEndian>(5)?;
         let millis = parse_fractional_part(cursor, metadata.metadata)? / 1000;
 
@@ -273,7 +297,11 @@ impl TimestampDecoder {
 }
 
 impl TypeDecoder for TimestampDecoder {
-    fn decode(&self, cursor: &mut Cursor<&[u8]>, _metadata: &ColumnMetadata) -> Result<ColumnValue, ReError> {
+    fn decode(
+        &self,
+        cursor: &mut Cursor<&[u8]>,
+        _metadata: &ColumnMetadata,
+    ) -> Result<ColumnValue, ReError> {
         let seconds = cursor.read_u32::<LittleEndian>()? as u64;
         Ok(ColumnValue::Timestamp(seconds * 1000))
     }
@@ -301,7 +329,11 @@ impl Timestamp2Decoder {
 }
 
 impl TypeDecoder for Timestamp2Decoder {
-    fn decode(&self, cursor: &mut Cursor<&[u8]>, metadata: &ColumnMetadata) -> Result<ColumnValue, ReError> {
+    fn decode(
+        &self,
+        cursor: &mut Cursor<&[u8]>,
+        metadata: &ColumnMetadata,
+    ) -> Result<ColumnValue, ReError> {
         let seconds = cursor.read_u32::<BigEndian>()? as u64;
         let millisecond = parse_fractional_part(cursor, metadata.metadata)? / 1000;
         let timestamp = seconds * 1000 + millisecond;
@@ -338,7 +370,7 @@ mod tests {
         let data = vec![121u8]; // 1900 + 121 = 2021
         let mut cursor = Cursor::new(data.as_slice());
         let metadata = ColumnMetadata::new(SrcColumnType::Year as u8, 0);
-        
+
         let result = decoder.decode(&mut cursor, &metadata).unwrap();
         assert_eq!(result, ColumnValue::Year(2021));
     }
@@ -349,7 +381,7 @@ mod tests {
         let data = vec![0x60, 0x9A, 0x5E, 0x60]; // Unix timestamp in little-endian
         let mut cursor = Cursor::new(data.as_slice());
         let metadata = ColumnMetadata::new(SrcColumnType::Timestamp as u8, 0);
-        
+
         let result = decoder.decode(&mut cursor, &metadata).unwrap();
         if let ColumnValue::Timestamp(ts) = result {
             assert!(ts > 0);

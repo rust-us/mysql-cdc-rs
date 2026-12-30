@@ -1,25 +1,25 @@
+use crate::b_type::LogEventType;
+use crate::binlog_server::TABLE_MAP_EVENT;
+use crate::decoder::concrete_decoders::register_standard_decoders;
+use crate::decoder::event_decoder_registry::{EventDecoderRegistry, EventDecoderRegistryRef};
+use crate::decoder::event_statistics::EventStatsCollector;
+use crate::decoder::table_cache_manager::TableCacheManager;
+use crate::decoder::transaction_payload;
+use crate::events::binlog_event::BinlogEvent;
+use crate::events::checksum_type::ChecksumType;
+use crate::events::declare::rows_log_event::RowsLogEvent;
+use crate::events::event_header::Header;
+use crate::events::event_raw::HeaderRef;
+use crate::events::log_context::{ILogContext, LogContextRef};
+use crate::events::log_position::LogFilePosition;
+use crate::events::protocol::table_map_event::TableMapEvent;
+use common::err::decode_error::{ErrorContext, ReError};
 use std::cell::RefCell;
 use std::collections::{HashMap, VecDeque};
 use std::io::Cursor;
 use std::rc::Rc;
 use std::sync::Arc;
 use tracing::{error, info, warn};
-use common::err::decode_error::{ReError, ErrorContext};
-use crate::b_type::LogEventType;
-use crate::binlog_server::TABLE_MAP_EVENT;
-use crate::decoder::event_decoder_registry::{EventDecoderRegistry, EventDecoderRegistryRef};
-use crate::decoder::concrete_decoders::register_standard_decoders;
-use crate::decoder::event_statistics::EventStatsCollector;
-use crate::decoder::table_cache_manager::TableCacheManager;
-use crate::decoder::transaction_payload;
-use crate::events::checksum_type::ChecksumType;
-use crate::events::binlog_event::BinlogEvent;
-use crate::events::event_header::Header;
-use crate::events::event_raw::{HeaderRef};
-use crate::events::log_context::{ILogContext, LogContextRef};
-use crate::events::log_position::LogFilePosition;
-use crate::events::protocol::table_map_event::TableMapEvent;
-use crate::events::declare::rows_log_event::RowsLogEvent;
 
 // is EventParser
 #[derive(Debug, Clone)]
@@ -54,7 +54,7 @@ impl LogEventDecoder {
     #[inline]
     pub fn new() -> Result<Self, ReError> {
         let registry = Arc::new(EventDecoderRegistry::new());
-        
+
         // Register all standard decoders
         register_standard_decoders(&registry)?;
 
@@ -83,7 +83,10 @@ impl LogEventDecoder {
     }
 
     /// Create a new decoder with custom registry and stats collector
-    pub fn with_registry_and_stats(registry: EventDecoderRegistryRef, stats_collector: EventStatsCollector) -> Self {
+    pub fn with_registry_and_stats(
+        registry: EventDecoderRegistryRef,
+        stats_collector: EventStatsCollector,
+    ) -> Self {
         Self {
             checksum_type: ChecksumType::None,
             table_map: HashMap::new(),
@@ -202,8 +205,12 @@ impl LogEventDecoder {
     }
 
     /// Parsing and processing of each event
-    pub fn event_parse_mergr(&mut self, slice: &[u8], header: HeaderRef,
-                       context: LogContextRef) -> Result<BinlogEvent, ReError> {
+    pub fn event_parse_mergr(
+        &mut self,
+        slice: &[u8],
+        header: HeaderRef,
+        context: LogContextRef,
+    ) -> Result<BinlogEvent, ReError> {
         // let mut parser_bytes = Vec::<u8>::new();
         // if self.remaing_bytes.len() > 0 {
         //     parser_bytes.extend(&self.remaing_bytes);
@@ -231,12 +238,16 @@ impl LogEventDecoder {
     }
 
     /// Parsing and processing of each event
-    pub fn event_parse(&mut self, slice: &[u8], header: HeaderRef,
-                                  context: LogContextRef) -> Result<BinlogEvent, ReError> {
+    pub fn event_parse(
+        &mut self,
+        slice: &[u8],
+        header: HeaderRef,
+        context: LogContextRef,
+    ) -> Result<BinlogEvent, ReError> {
         let checksum_type = &self.checksum_type;
         let position = header.borrow().get_log_pos();
         let b_type = header.borrow().event_type;
-        
+
         // Create error context for this parsing operation
         let error_context = ErrorContext::new()
             .with_position(position)
@@ -249,13 +260,17 @@ impl LogEventDecoder {
         // TRANSACTION_PAYLOAD_EVENT(压缩事务)是"一个网络事件 → 多个逻辑事件",
         // 无法用"返回单个事件"的 EventDecoder 接口表达，因此在此直接展开。
         if b_type == LogEventType::TRANSACTION_PAYLOAD_EVENT.as_u8() {
-            let mut events = self.expand_transaction_payload(slice, header.clone(), context.clone())?;
+            let mut events =
+                self.expand_transaction_payload(slice, header.clone(), context.clone())?;
 
             // 事务位点以**外层**事件为准(内含事件的 log_pos 均为 0)
             context.borrow_mut().update_position_offset(position);
 
             if events.is_empty() {
-                warn!("transaction payload contains no inner events at position {}", position);
+                warn!(
+                    "transaction payload contains no inner events at position {}",
+                    position
+                );
                 return Ok(BinlogEvent::IgnorableLogEvent);
             }
 
@@ -276,7 +291,7 @@ impl LogEventDecoder {
 
         let type_ = LogEventType::from(b_type);
         let has_gtid = context.borrow().get_gtid_set().is_some();
-        
+
         // Try to decode using the registry first
         let binlog_event = if self.decoder_registry.has_decoder(b_type) {
             // Use the registry to decode the event
@@ -301,131 +316,159 @@ impl LogEventDecoder {
                             )),
                         }
                     }
-                    
+
                     header.borrow_mut().update_gtid(
                         context.borrow().get_gtid_set(),
-                        context.borrow().get_gtid_log_event()
+                        context.borrow().get_gtid_log_event(),
                     );
-                },
+                }
                 BinlogEvent::Rotate(rotate_event) => {
                     // updating new position in context
                     context.borrow_mut().force_set_log_position(
-                        LogFilePosition::new_with_position(&rotate_event.get_file_name(), rotate_event.get_binlog_position())
+                        LogFilePosition::new_with_position(
+                            &rotate_event.get_file_name(),
+                            rotate_event.get_binlog_position(),
+                        ),
                     );
-                },
+                }
                 BinlogEvent::FormatDescription(format_event) => {
-                    context.borrow_mut().set_format_description(format_event.clone());
-                },
+                    context
+                        .borrow_mut()
+                        .set_format_description(format_event.clone());
+                }
                 BinlogEvent::TableMap(table_event) => {
-                    context.borrow_mut().put_table(table_event.table_id, table_event.clone());
-                },
+                    context
+                        .borrow_mut()
+                        .put_table(table_event.table_id, table_event.clone());
+                }
                 BinlogEvent::WriteRows(write_event) => {
                     let table_id = write_event.table_id;
-                    write_event.fill_assembly_table(context.clone())
-                        .map_err(|e| ReError::event_parse_error_with_source(
-                            "Failed to fill assembly table for WriteRowsEvent".to_string(),
-                            error_context.clone().with_table_id(table_id),
-                            e
-                        ))?;
-                    
+                    write_event
+                        .fill_assembly_table(context.clone())
+                        .map_err(|e| {
+                            ReError::event_parse_error_with_source(
+                                "Failed to fill assembly table for WriteRowsEvent".to_string(),
+                                error_context.clone().with_table_id(table_id),
+                                e,
+                            )
+                        })?;
+
                     header.borrow_mut().update_gtid(
                         context.borrow().get_gtid_set(),
-                        context.borrow().get_gtid_log_event()
+                        context.borrow().get_gtid_log_event(),
                     );
-                },
+                }
                 BinlogEvent::UpdateRows(update_event) => {
                     let table_id = update_event.table_id;
-                    update_event.fill_assembly_table(context.clone())
-                        .map_err(|e| ReError::event_parse_error_with_source(
-                            "Failed to fill assembly table for UpdateRowsEvent".to_string(),
-                            error_context.clone().with_table_id(table_id),
-                            e
-                        ))?;
-                    
+                    update_event
+                        .fill_assembly_table(context.clone())
+                        .map_err(|e| {
+                            ReError::event_parse_error_with_source(
+                                "Failed to fill assembly table for UpdateRowsEvent".to_string(),
+                                error_context.clone().with_table_id(table_id),
+                                e,
+                            )
+                        })?;
+
                     header.borrow_mut().update_gtid(
                         context.borrow().get_gtid_set(),
-                        context.borrow().get_gtid_log_event()
+                        context.borrow().get_gtid_log_event(),
                     );
-                },
+                }
                 BinlogEvent::DeleteRows(delete_event) => {
                     let table_id = delete_event.table_id;
-                    delete_event.fill_assembly_table(context.clone())
-                        .map_err(|e| ReError::event_parse_error_with_source(
-                            "Failed to fill assembly table for DeleteRowsEvent".to_string(),
-                            error_context.clone().with_table_id(table_id),
-                            e
-                        ))?;
-                    
+                    delete_event
+                        .fill_assembly_table(context.clone())
+                        .map_err(|e| {
+                            ReError::event_parse_error_with_source(
+                                "Failed to fill assembly table for DeleteRowsEvent".to_string(),
+                                error_context.clone().with_table_id(table_id),
+                                e,
+                            )
+                        })?;
+
                     header.borrow_mut().update_gtid(
                         context.borrow().get_gtid_set(),
-                        context.borrow().get_gtid_log_event()
+                        context.borrow().get_gtid_log_event(),
                     );
-                },
+                }
                 BinlogEvent::GtidLog(gtid_event) => {
                     if has_gtid {
-                        context.borrow_mut().update_gtid_set(gtid_event.get_gtid_str());
+                        context
+                            .borrow_mut()
+                            .update_gtid_set(gtid_event.get_gtid_str());
 
                         // update latest gtid
                         if let Some(gtid_set) = context.borrow().get_gtid_set() {
-                            header.borrow_mut().update_gtid(
-                                Some(gtid_set),
-                                context.borrow().get_gtid_log_event()
-                            );
+                            header
+                                .borrow_mut()
+                                .update_gtid(Some(gtid_set), context.borrow().get_gtid_log_event());
                         }
                     }
 
                     // update current gtid event to context
                     context.borrow_mut().set_gtid_log_event(gtid_event.clone());
-                },
+                }
                 BinlogEvent::AnonymousGtidLog(gtid_event) => {
                     if has_gtid {
-                        context.borrow_mut().update_gtid_set(gtid_event.get_gtid_str());
+                        context
+                            .borrow_mut()
+                            .update_gtid_set(gtid_event.get_gtid_str());
 
                         // update latest gtid
                         if let Some(gtid_set) = context.borrow().get_gtid_set() {
-                            header.borrow_mut().update_gtid(
-                                Some(gtid_set),
-                                context.borrow().get_gtid_log_event()
-                            );
+                            header
+                                .borrow_mut()
+                                .update_gtid(Some(gtid_set), context.borrow().get_gtid_log_event());
                         }
                     }
 
                     context.borrow_mut().set_gtid_log_event(gtid_event.clone());
-                },
+                }
                 BinlogEvent::XID(_) | BinlogEvent::UserVar(_) => {
                     header.borrow_mut().update_gtid(
                         context.borrow().get_gtid_set(),
-                        context.borrow().get_gtid_log_event()
+                        context.borrow().get_gtid_log_event(),
                     );
-                },
+                }
                 _ => {
                     // No special post-processing needed for other events
                 }
             }
 
             // Update position for all events
-            context.borrow_mut().update_position_offset(header.borrow().get_log_pos());
+            context
+                .borrow_mut()
+                .update_position_offset(header.borrow().get_log_pos());
 
             Ok(event)
         } else {
             // Fallback to hardcoded handling for unsupported events
             match type_ {
                 // Handle PRE_GA events that are not in the registry
-                LogEventType::PRE_GA_WRITE_ROWS_EVENT |
-                LogEventType::PRE_GA_UPDATE_ROWS_EVENT |
-                LogEventType::PRE_GA_DELETE_ROWS_EVENT => {
-                    warn!("Skipping unsupported PRE_GA event from position: {}", header.borrow().get_log_pos());
-                    context.borrow_mut().update_position_offset(header.borrow().get_log_pos());
+                LogEventType::PRE_GA_WRITE_ROWS_EVENT
+                | LogEventType::PRE_GA_UPDATE_ROWS_EVENT
+                | LogEventType::PRE_GA_DELETE_ROWS_EVENT => {
+                    warn!(
+                        "Skipping unsupported PRE_GA event from position: {}",
+                        header.borrow().get_log_pos()
+                    );
+                    context
+                        .borrow_mut()
+                        .update_position_offset(header.borrow().get_log_pos());
                     Ok(BinlogEvent::IgnorableLogEvent)
-                },
-                
+                }
+
                 // Handle future MySQL 8.0+ events that might not be implemented yet
                 _ => {
                     let code = type_.as_val();
                     error!("Unsupported event type: 0x{:02x}", code);
                     Err(ReError::unsupported_event_type(
                         code as u8,
-                        error_context.clone().with_info(format!("Event type 0x{:02x} not supported by any registered decoder", code))
+                        error_context.clone().with_info(format!(
+                            "Event type 0x{:02x} not supported by any registered decoder",
+                            code
+                        )),
                     ))
                 }
             }
@@ -445,13 +488,17 @@ impl LogEventDecoder {
 
                 if let BinlogEvent::TableMap(table_event) = &e {
                     //todo: optimize
-                    self.table_map.insert(table_event.table_id, table_event.clone());
+                    self.table_map
+                        .insert(table_event.table_id, table_event.clone());
                     // 兼容
-                    TABLE_MAP_EVENT.lock().unwrap().insert(table_event.table_id, table_event.clone());
+                    TABLE_MAP_EVENT
+                        .lock()
+                        .unwrap()
+                        .insert(table_event.table_id, table_event.clone());
                 }
 
                 return Ok(e);
-            },
+            }
             Err(err) => {
                 // Record parsing error
                 self.stats_collector.record_event_error(b_type, position);

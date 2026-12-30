@@ -8,8 +8,8 @@ use mysql_common::Row;
 use num_enum::{IntoPrimitive, TryFromPrimitive};
 use once_cell::sync::OnceCell;
 
-use crate::err::CResult;
 use crate::err::decode_error::ReError;
+use crate::err::CResult;
 
 pub type ShardRaftGroupRef = Arc<RwLock<Vec<ShardRaftRoute>>>;
 
@@ -53,23 +53,25 @@ pub static mut RAFT_STATE: OnceCell<RaftState> = OnceCell::new();
 /// init static raft state, this function only work once
 pub fn init_raft_state() {
     unsafe {
-        let _ = RAFT_STATE.get_or_init(|| {
-            RaftState {
-                route: Default::default(),
-            }
+        let _ = RAFT_STATE.get_or_init(|| RaftState {
+            route: Default::default(),
         });
     }
 }
 
 pub fn get_raft_state_mut() -> &'static mut RaftState {
     unsafe {
-        RAFT_STATE.get_mut().expect("RAFT_STATE not init yet when calling get_raft_state_mut!")
+        RAFT_STATE
+            .get_mut()
+            .expect("RAFT_STATE not init yet when calling get_raft_state_mut!")
     }
 }
 
 pub fn get_raft_state() -> &'static RaftState {
     unsafe {
-        RAFT_STATE.get().expect("RAFT_STATE not init yet when calling get_raft_state!")
+        RAFT_STATE
+            .get()
+            .expect("RAFT_STATE not init yet when calling get_raft_state!")
     }
 }
 
@@ -91,20 +93,21 @@ macro_rules! mle {
 impl RaftState {
     #[inline]
     pub fn update(&mut self, route: ShardRaftRoute) -> CResult<()> {
-        let group = self.route.entry(route.shard_id).or_insert_with(|| {
-            Arc::new(RwLock::new(vec![]))
-        });
+        let group = self
+            .route
+            .entry(route.shard_id)
+            .or_insert_with(|| Arc::new(RwLock::new(vec![])));
         let mut group = mle!(group.write())?;
-        let find = group
-            .iter()
-            .enumerate()
-            .find_map(|(idx, other)| {
-                if &route == other {
-                    Some(idx)
-                } else {
-                    None
-                }
-            });
+        let find =
+            group.iter().enumerate().find_map(
+                |(idx, other)| {
+                    if &route == other {
+                        Some(idx)
+                    } else {
+                        None
+                    }
+                },
+            );
         // remove from group vec
         if let Some(idx) = find {
             group.remove(idx);
@@ -120,36 +123,40 @@ impl TryFrom<Row> for ShardRaftRoute {
     fn try_from(row: Row) -> Result<Self, Self::Error> {
         if row.len() != 6 {
             return Err(ReError::RcMysqlQueryErr(format!(
-                "table KEPLER_SHARD_RAFT_ROUTE column must be 6, but is: {}", row.len()
+                "table KEPLER_SHARD_RAFT_ROUTE column must be 6, but is: {}",
+                row.len()
             )));
         }
         let shard_name: String = row.get(0).ok_or(ReError::RcMysqlQueryErr(
-            "table KEPLER_SHARD_RAFT_ROUTE column shard_name must be not null".to_string()
+            "table KEPLER_SHARD_RAFT_ROUTE column shard_name must be not null".to_string(),
         ))?;
         let shard_id: i64 = row.get(1).ok_or(ReError::RcMysqlQueryErr(
-            "table KEPLER_SHARD_RAFT_ROUTE column shard_id must be not null".to_string()
+            "table KEPLER_SHARD_RAFT_ROUTE column shard_id must be not null".to_string(),
         ))?;
         let ip_port: String = row.get(2).ok_or(ReError::RcMysqlQueryErr(
-            "table KEPLER_SHARD_RAFT_ROUTE column ip_port must be not null".to_string()
+            "table KEPLER_SHARD_RAFT_ROUTE column ip_port must be not null".to_string(),
         ))?;
         let sysgroup_status: String = row.get(3).ok_or(ReError::RcMysqlQueryErr(
-            "table KEPLER_SHARD_RAFT_ROUTE column ip_port must be not null".to_string()
+            "table KEPLER_SHARD_RAFT_ROUTE column ip_port must be not null".to_string(),
         ))?;
         let current_status: String = row.get(4).ok_or(ReError::RcMysqlQueryErr(
-            "table KEPLER_SHARD_RAFT_ROUTE current_status ip_port must be not null".to_string()
+            "table KEPLER_SHARD_RAFT_ROUTE current_status ip_port must be not null".to_string(),
         ))?;
         let detination_status: String = row.get(5).ok_or(ReError::RcMysqlQueryErr(
-            "table KEPLER_SHARD_RAFT_ROUTE column detination_status must be not null".to_string()
+            "table KEPLER_SHARD_RAFT_ROUTE column detination_status must be not null".to_string(),
         ))?;
         let (host, port) = if let Some((host, ip)) = ip_port.split_once(":") {
-            (String::from(host), i32::from_str_radix(ip, 10).map_err(|_| {
-                ReError::RcMysqlQueryErr(
-                    "table KEPLER_SHARD_RAFT_ROUTE ip_port format error".to_string()
-                )
-            })?)
+            (
+                String::from(host),
+                i32::from_str_radix(ip, 10).map_err(|_| {
+                    ReError::RcMysqlQueryErr(
+                        "table KEPLER_SHARD_RAFT_ROUTE ip_port format error".to_string(),
+                    )
+                })?,
+            )
         } else {
             return Err(ReError::RcMysqlQueryErr(
-                "table KEPLER_SHARD_RAFT_ROUTE ip_port format error".to_string()
+                "table KEPLER_SHARD_RAFT_ROUTE ip_port format error".to_string(),
             ));
         };
         Ok(Self {
@@ -164,7 +171,6 @@ impl TryFrom<Row> for ShardRaftRoute {
     }
 }
 
-
 impl TryFrom<String> for SyncGroupRuntimeStatus {
     type Error = ReError;
 
@@ -176,9 +182,10 @@ impl TryFrom<String> for SyncGroupRuntimeStatus {
         } else if value == "STOPPED" {
             Ok(Self::STOPPED)
         } else {
-            Err(ReError::RcMysqlQueryErr(
-                format!("table stats fresh, unknown SyncGroupRuntimeStatus: {}", value)
-            ))
+            Err(ReError::RcMysqlQueryErr(format!(
+                "table stats fresh, unknown SyncGroupRuntimeStatus: {}",
+                value
+            )))
         }
     }
 }
@@ -194,18 +201,17 @@ impl TryFrom<String> for MemberStatus {
         } else if value == "LEAVED" {
             Ok(Self::LEAVED)
         } else {
-            Err(ReError::RcMysqlQueryErr(
-                format!("table stats fresh, unknown MemberStatus: {}", value)
-            ))
+            Err(ReError::RcMysqlQueryErr(format!(
+                "table stats fresh, unknown MemberStatus: {}",
+                value
+            )))
         }
     }
 }
 
 impl PartialEq<Self> for ShardRaftRoute {
     fn eq(&self, other: &Self) -> bool {
-        self.shard_id == other.shard_id
-            && self.host == other.host
-            && self.port == other.port
+        self.shard_id == other.shard_id && self.host == other.host && self.port == other.port
     }
 }
 

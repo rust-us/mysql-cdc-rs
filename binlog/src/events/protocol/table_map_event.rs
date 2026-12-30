@@ -1,24 +1,22 @@
+use crate::binlog_server::{TABLE_MAP, TABLE_MAP_META};
+use crate::decoder::table_cache_manager::TableCacheManager;
+use crate::events::declare::log_event::LogEvent;
+use crate::events::event_header::Header;
+use crate::events::event_raw::HeaderRef;
+use crate::events::log_context::{ILogContext, LogContextRef};
+use crate::events::BuildType;
+use crate::metadata::table_metadata::TableMetadata;
+use crate::row::decimal::get_meta;
+use crate::utils::{read_bitmap_little_endian_bits, read_len_enc_num, read_string};
 use byteorder::{LittleEndian, ReadBytesExt};
+use common::binlog::column::column_type::SrcColumnType;
+use common::err::decode_error::ReError;
+use common::err::CResult;
+use serde::Serialize;
 use std::collections::HashMap;
 use std::io::{Cursor, Read, Seek, SeekFrom};
 use std::sync::{Arc, Mutex};
-use common::err::decode_error::ReError;
-use serde::Serialize;
 use tracing::error;
-use common::binlog::column::column_type::SrcColumnType;
-use common::err::CResult;
-use crate::events::log_context::{ILogContext, LogContextRef};
-use crate::metadata::table_metadata::TableMetadata;
-use crate::{
-    events::event_header::Header,
-};
-use crate::binlog_server::{TABLE_MAP, TABLE_MAP_META};
-use crate::decoder::table_cache_manager::TableCacheManager;
-use crate::events::BuildType;
-use crate::events::declare::log_event::LogEvent;
-use crate::events::event_raw::HeaderRef;
-use crate::row::decimal::get_meta;
-use crate::utils::{read_bitmap_little_endian_bits, read_len_enc_num, read_string};
 
 /// The event has table defition for row events.
 /// <a href="https://github.com/mysql/mysql-server/blob/mysql-cluster-8.0.22/libbinlogevents/include/rows_event.h#L521">See more</a>
@@ -71,7 +69,6 @@ pub struct TableMapEvent {
 
 #[derive(Debug, Serialize, PartialEq, Eq, Clone)]
 pub struct ColumnInfo {
-
     name: String,
 
     /// Gets column types of the changed table
@@ -162,12 +159,22 @@ impl TableMapEvent {
 }
 
 impl TableMapEvent {
-    pub fn new(header: Header, table_id: u64, flags: u16, schema_length: u8, schema: String,
-               table_name_length: u8, table_name: String, column_count: u64,
-               column_types: Vec<u8>, column_metadata: Vec<u16>, column_metadata_type: Vec<SrcColumnType>,
-               column_infos: Vec<ColumnInfo>,
-               null_bitmap: Vec<u8>, table_metadata: Option<TableMetadata>) -> TableMapEvent {
-
+    pub fn new(
+        header: Header,
+        table_id: u64,
+        flags: u16,
+        schema_length: u8,
+        schema: String,
+        table_name_length: u8,
+        table_name: String,
+        column_count: u64,
+        column_types: Vec<u8>,
+        column_metadata: Vec<u16>,
+        column_metadata_type: Vec<SrcColumnType>,
+        column_infos: Vec<ColumnInfo>,
+        null_bitmap: Vec<u8>,
+        table_metadata: Option<TableMetadata>,
+    ) -> TableMapEvent {
         TableMapEvent {
             header,
             table_id,
@@ -187,7 +194,7 @@ impl TableMapEvent {
         }
     }
 
-    pub fn copy(source: &TableMapEvent) -> Self  {
+    pub fn copy(source: &TableMapEvent) -> Self {
         TableMapEvent::new(
             source.header.clone(),
             source.table_id.clone(),
@@ -283,8 +290,7 @@ impl TableMapEvent {
                     _size += 2;
                     (meta, SrcColumnType::VarChar)
                 }
-                SrcColumnType::Decimal |
-                SrcColumnType::NewDecimal => {
+                SrcColumnType::Decimal | SrcColumnType::NewDecimal => {
                     // precision
                     let precision = cursor.read_u8()? as u16;
                     let decimals = cursor.read_u8()?;
@@ -344,12 +350,19 @@ impl TableMapEvent {
         Ok((_size, metadata, metadata_type))
     }
 
-    fn filled_column_info(table_cache_manager: Option<&TableCacheManager>, schema:&str, table_name:&str,
-                              column_count:usize,  column_info_maps: &mut Vec<ColumnInfo>) {
+    fn filled_column_info(
+        table_cache_manager: Option<&TableCacheManager>,
+        schema: &str,
+        table_name: &str,
+        column_count: usize,
+        column_info_maps: &mut Vec<ColumnInfo>,
+    ) {
         if table_cache_manager.is_some() {
             let tm = table_cache_manager.unwrap();
             if tm.contains(&table_name) {
-                let cache_table_info = tm.get(&table_name).expect(&format!("table_cache_manager get {} error", &table_name));
+                let cache_table_info = tm
+                    .get(&table_name)
+                    .expect(&format!("table_cache_manager get {} error", &table_name));
 
                 let _default_columns = vec![];
                 let columns = cache_table_info.get_columns().unwrap_or(&_default_columns);
@@ -357,17 +370,22 @@ impl TableMapEvent {
                     for idx in 0..column_count {
                         match columns.get(idx) {
                             None => {}
-                            Some(column) => {
-                                match column_info_maps.get_mut(idx) {
-                                    None => {}
-                                    Some(column_info) => {column_info.set_name(column.get_name());}
+                            Some(column) => match column_info_maps.get_mut(idx) {
+                                None => {}
+                                Some(column_info) => {
+                                    column_info.set_name(column.get_name());
                                 }
-                            }
+                            },
                         }
                     }
                 } else {
-                    error!("TABLE_MAP_EVENT 中，库表{}.{}解析列大小 {} 与元数据列大小 {} 不一致！",
-                        &schema, &table_name, column_count, columns.len());
+                    error!(
+                        "TABLE_MAP_EVENT 中，库表{}.{}解析列大小 {} 与元数据列大小 {} 不一致！",
+                        &schema,
+                        &table_name,
+                        column_count,
+                        columns.len()
+                    );
                 }
             }
         }
@@ -482,10 +500,14 @@ impl LogEvent for TableMapEvent {
         header: HeaderRef,
         context: LogContextRef,
         _table_map: Option<&HashMap<u64, TableMapEvent>>,
-        table_cache_manager: Option<&TableCacheManager>,) -> Result<Self, ReError> where Self: Sized {
-
+        table_cache_manager: Option<&TableCacheManager>,
+    ) -> Result<Self, ReError>
+    where
+        Self: Sized,
+    {
         let _common_header_len = context.borrow().get_format_description().common_header_len;
-        let _query_post_header_len = context.borrow()
+        let _query_post_header_len = context
+            .borrow()
             .get_format_description()
             .get_post_header_len(header.borrow_mut().get_event_type() as usize);
 
@@ -521,7 +543,13 @@ impl LogEvent for TableMapEvent {
             column_info_maps.push(ColumnInfo::new(*t));
         }
         // filled column_info_maps#name
-        TableMapEvent::filled_column_info(table_cache_manager, &schema, &table_name, column_count as usize, &mut column_info_maps);
+        TableMapEvent::filled_column_info(
+            table_cache_manager,
+            &schema,
+            &table_name,
+            column_count as usize,
+            &mut column_info_maps,
+        );
 
         // parse_metadata len
         let (_, _column_metadata_length) = read_len_enc_num(cursor)?;
@@ -557,7 +585,8 @@ impl LogEvent for TableMapEvent {
                 &mut extra_metadata_cursor,
                 &column_types,
                 shard_column_info_maps.clone(),
-            ).unwrap();
+            )
+            .unwrap();
 
             // Table metadata is supported in MySQL 5.6+ and MariaDB 10.5+.
             table_metadata = Some(extra_metadata);
@@ -595,17 +624,16 @@ impl LogEvent for TableMapEvent {
     }
 }
 
-
 #[cfg(test)]
 mod test {
-    use std::cell::RefCell;
-    use std::io::Cursor;
-    use std::rc::Rc;
     use crate::events::declare::log_event::LogEvent;
     use crate::events::event_header::Header;
     use crate::events::event_raw::HeaderRef;
     use crate::events::log_context::LogContext;
     use crate::events::protocol::table_map_event::TableMapEvent;
+    use std::cell::RefCell;
+    use std::io::Cursor;
+    use std::rc::Rc;
 
     #[test]
     fn test_1() {
@@ -615,10 +643,11 @@ mod test {
     #[test]
     fn test_parser() {
         let header: Vec<u8> = vec![
-            /* header */203, 140, 129, 101, 19, 1, 0, 0, 0, 60, 0, 0, 0, 165, 4, 0, 0, 0, 0,
+            /* header */ 203, 140, 129, 101, 19, 1, 0, 0, 0, 60, 0, 0, 0, 165, 4, 0, 0, 0, 0,
         ];
         let payload: Vec<u8> = vec![
-            /* payload */90, 0, 0, 0, 0, 0, 1, 0, 4, 116, 101, 115, 116, 0, 9, 105, 110, 116, 95, 116, 97, 98, 108, 101, 0, 6, 1, 2, 9, 3, 8, 1, 0, 63, 1, 1, 0, 196, 100, 206, 107
+            /* payload */ 90, 0, 0, 0, 0, 0, 1, 0, 4, 116, 101, 115, 116, 0, 9, 105, 110, 116,
+            95, 116, 97, 98, 108, 101, 0, 6, 1, 2, 9, 3, 8, 1, 0, 63, 1, 1, 0, 196, 100, 206, 107,
         ];
         let mut cursor = Cursor::new(payload.as_slice());
         let context = Rc::new(RefCell::new(LogContext::default()));
@@ -626,7 +655,8 @@ mod test {
         let h = Header::parse_v4_header(&header, context.clone()).unwrap();
         let header: HeaderRef = Rc::new(RefCell::new(h));
 
-        let e = TableMapEvent::parse(&mut cursor, header.clone(), context.clone(), None, None).unwrap();
+        let e =
+            TableMapEvent::parse(&mut cursor, header.clone(), context.clone(), None, None).unwrap();
         assert_eq!(e.get_table_name(), "int_table");
         assert_eq!(e.get_database_name(), "test");
     }

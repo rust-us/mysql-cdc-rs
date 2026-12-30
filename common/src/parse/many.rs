@@ -1,5 +1,5 @@
 use crate::err::decode_error::Needed;
-use crate::parse::parse::{InputBuf};
+use crate::parse::parse::InputBuf;
 
 pub struct MB {
     pub age: u8,

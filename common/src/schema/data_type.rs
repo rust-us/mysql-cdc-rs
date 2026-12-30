@@ -3,8 +3,8 @@ use std::hash::{Hash, Hasher};
 use num_enum::{IntoPrimitive, TryFromPrimitive};
 use serde::{Deserialize, Serialize};
 
-use crate::err::CResult;
 use crate::err::decode_error::ReError;
+use crate::err::CResult;
 
 #[derive(IntoPrimitive, TryFromPrimitive, Copy, Clone, Debug, Serialize, Deserialize)]
 #[repr(i32)]
@@ -77,7 +77,6 @@ pub enum Value {
     Binary(Vec<u8>),
     Bytes(Vec<u8>),
     Blob(Vec<u8>),
-
     // ByteArray(Vec<i8>),
     // ShortArray(Vec<i16>),
     // IntArray(Vec<i32>),
@@ -90,24 +89,24 @@ pub enum Value {
 impl Value {
     pub fn get_data_type(&self) -> DstColumnType {
         match self {
-            Value::Null => { DstColumnType::Null}
-            Value::Boolean(_) => { DstColumnType::Boolean}
-            Value::Byte(_) => { DstColumnType::Byte}
-            Value::Short(_) => { DstColumnType::Short}
-            Value::Int(_) => { DstColumnType::Int}
-            Value::Long(_) => { DstColumnType::Long}
-            Value::String(_) => { DstColumnType::String}
-            Value::JSON(_) => { DstColumnType::JSON}
-            Value::Float(_) => { DstColumnType::Float}
-            Value::Double(_) => { DstColumnType::Double}
-            Value::Decimal(_) => { DstColumnType::Decimal}
-            Value::Date(_) => { DstColumnType::Date}
-            Value::Time(_) => { DstColumnType::Time}
-            Value::DateTime(_) => { DstColumnType::DateTime}
-            Value::Timestamp(_) => { DstColumnType::Timestamp}
-            Value::Binary(_) => { DstColumnType::Binary}
-            Value::Bytes(_) => { DstColumnType::Bytes}
-            Value::Blob(_) => { DstColumnType::Blob}
+            Value::Null => DstColumnType::Null,
+            Value::Boolean(_) => DstColumnType::Boolean,
+            Value::Byte(_) => DstColumnType::Byte,
+            Value::Short(_) => DstColumnType::Short,
+            Value::Int(_) => DstColumnType::Int,
+            Value::Long(_) => DstColumnType::Long,
+            Value::String(_) => DstColumnType::String,
+            Value::JSON(_) => DstColumnType::JSON,
+            Value::Float(_) => DstColumnType::Float,
+            Value::Double(_) => DstColumnType::Double,
+            Value::Decimal(_) => DstColumnType::Decimal,
+            Value::Date(_) => DstColumnType::Date,
+            Value::Time(_) => DstColumnType::Time,
+            Value::DateTime(_) => DstColumnType::DateTime,
+            Value::Timestamp(_) => DstColumnType::Timestamp,
+            Value::Binary(_) => DstColumnType::Binary,
+            Value::Bytes(_) => DstColumnType::Bytes,
+            Value::Blob(_) => DstColumnType::Blob,
         }
     }
 
@@ -134,7 +133,6 @@ pub struct TableSchemaRef<'a> {
 
 #[allow(dead_code)]
 pub struct PrimaryKey(Vec<Value>);
-
 
 macro_rules! define_from {
     ($($ft: ty, $tt: expr); *) => {
@@ -218,7 +216,6 @@ impl TryFrom<String> for DstColumnType {
 }
 
 impl TableSchema {
-
     #[inline]
     pub fn create(catalog: &String, schema: &String, table: &String) -> Self {
         TableSchema {
@@ -227,11 +224,9 @@ impl TableSchema {
             table: table.clone(),
         }
     }
-
 }
 
-impl <'a> TableSchemaRef<'a> {
-
+impl<'a> TableSchemaRef<'a> {
     #[inline]
     pub fn create(catalog: &'a String, schema: &'a String, table: &'a String) -> Self {
         TableSchemaRef {
@@ -240,9 +235,7 @@ impl <'a> TableSchemaRef<'a> {
             table,
         }
     }
-
 }
-
 
 /// Support schema string to TableSchema
 /// [default.]database_name.table_name
@@ -266,9 +259,10 @@ impl Hash for TableSchema {
 fn parse(value: &str) -> Result<TableSchema, ReError> {
     let split = value.split(".");
     let keys: Vec<&str> = split.collect();
-    if keys.len() !=2 && keys.len() != 3 {
+    if keys.len() != 2 && keys.len() != 3 {
         return Err(ReError::TableSchemaIntoErr(format!(
-            "can't From {} into TableSchema", &value
+            "can't From {} into TableSchema",
+            &value
         )));
     }
     let mut i = 0;
@@ -282,7 +276,9 @@ fn parse(value: &str) -> Result<TableSchema, ReError> {
     i += 1;
     let table = check_and_simplify_name(keys[i], value)?;
     Ok(TableSchema {
-        catalog, database, table
+        catalog,
+        database,
+        table,
     })
 }
 
@@ -294,7 +290,7 @@ fn check_and_simplify_name(origin_name: &str, value: &str) -> CResult<String> {
         origin_name
     };
     let name = if name.ends_with("`") {
-        &name[0..(name.len()-1)]
+        &name[0..(name.len() - 1)]
     } else {
         name
     };
@@ -362,5 +358,4 @@ mod test {
         assert!(schema.is_err());
         Ok(())
     }
-
 }

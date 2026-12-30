@@ -1,10 +1,10 @@
-use std::io::{Cursor, Read};
-use byteorder::{LittleEndian, ReadBytesExt};
-use common::err::decode_error::ReError;
-use common::binlog::column::column_type::SrcColumnType;
 use crate::column::column_metadata::ColumnMetadata;
 use crate::column::column_value_unified::ColumnValue;
 use crate::column::type_decoder::TypeDecoder;
+use byteorder::{LittleEndian, ReadBytesExt};
+use common::binlog::column::column_type::SrcColumnType;
+use common::err::decode_error::ReError;
+use std::io::{Cursor, Read};
 
 /// Decoder for BLOB type
 pub struct BlobDecoder;
@@ -16,7 +16,11 @@ impl BlobDecoder {
 }
 
 impl TypeDecoder for BlobDecoder {
-    fn decode(&self, cursor: &mut Cursor<&[u8]>, metadata: &ColumnMetadata) -> Result<ColumnValue, ReError> {
+    fn decode(
+        &self,
+        cursor: &mut Cursor<&[u8]>,
+        metadata: &ColumnMetadata,
+    ) -> Result<ColumnValue, ReError> {
         let length = cursor.read_uint::<LittleEndian>(metadata.metadata as usize)? as usize;
         let mut vec = vec![0; length];
         cursor.read_exact(&mut vec)?;
@@ -42,7 +46,11 @@ impl TinyBlobDecoder {
 }
 
 impl TypeDecoder for TinyBlobDecoder {
-    fn decode(&self, cursor: &mut Cursor<&[u8]>, metadata: &ColumnMetadata) -> Result<ColumnValue, ReError> {
+    fn decode(
+        &self,
+        cursor: &mut Cursor<&[u8]>,
+        metadata: &ColumnMetadata,
+    ) -> Result<ColumnValue, ReError> {
         let length = cursor.read_uint::<LittleEndian>(metadata.metadata as usize)? as usize;
         let mut vec = vec![0; length];
         cursor.read_exact(&mut vec)?;
@@ -68,7 +76,11 @@ impl MediumBlobDecoder {
 }
 
 impl TypeDecoder for MediumBlobDecoder {
-    fn decode(&self, cursor: &mut Cursor<&[u8]>, metadata: &ColumnMetadata) -> Result<ColumnValue, ReError> {
+    fn decode(
+        &self,
+        cursor: &mut Cursor<&[u8]>,
+        metadata: &ColumnMetadata,
+    ) -> Result<ColumnValue, ReError> {
         let length = cursor.read_uint::<LittleEndian>(metadata.metadata as usize)? as usize;
         let mut vec = vec![0; length];
         cursor.read_exact(&mut vec)?;
@@ -94,7 +106,11 @@ impl LongBlobDecoder {
 }
 
 impl TypeDecoder for LongBlobDecoder {
-    fn decode(&self, cursor: &mut Cursor<&[u8]>, metadata: &ColumnMetadata) -> Result<ColumnValue, ReError> {
+    fn decode(
+        &self,
+        cursor: &mut Cursor<&[u8]>,
+        metadata: &ColumnMetadata,
+    ) -> Result<ColumnValue, ReError> {
         let length = cursor.read_uint::<LittleEndian>(metadata.metadata as usize)? as usize;
         let mut vec = vec![0; length];
         cursor.read_exact(&mut vec)?;
@@ -120,7 +136,11 @@ impl GeometryDecoder {
 }
 
 impl TypeDecoder for GeometryDecoder {
-    fn decode(&self, cursor: &mut Cursor<&[u8]>, metadata: &ColumnMetadata) -> Result<ColumnValue, ReError> {
+    fn decode(
+        &self,
+        cursor: &mut Cursor<&[u8]>,
+        metadata: &ColumnMetadata,
+    ) -> Result<ColumnValue, ReError> {
         let length = cursor.read_uint::<LittleEndian>(metadata.metadata as usize)? as usize;
         let mut vec = vec![0; length];
         cursor.read_exact(&mut vec)?;
@@ -146,20 +166,24 @@ impl JsonDecoder {
 }
 
 impl TypeDecoder for JsonDecoder {
-    fn decode(&self, cursor: &mut Cursor<&[u8]>, metadata: &ColumnMetadata) -> Result<ColumnValue, ReError> {
+    fn decode(
+        &self,
+        cursor: &mut Cursor<&[u8]>,
+        metadata: &ColumnMetadata,
+    ) -> Result<ColumnValue, ReError> {
         let length = cursor.read_uint::<LittleEndian>(metadata.metadata as usize)? as usize;
         let mut vec = vec![0; length];
         cursor.read_exact(&mut vec)?;
-        
+
         // Parse JSON from binary format
         // For now, we'll store as raw bytes and parse later
         // In a full implementation, this would parse the MySQL JSON binary format
         let json_str = String::from_utf8(vec)
             .map_err(|e| ReError::String(format!("Invalid UTF-8 in JSON: {}", e)))?;
-        
+
         let json_value: serde_json::Value = serde_json::from_str(&json_str)
             .map_err(|e| ReError::String(format!("Invalid JSON: {}", e)))?;
-        
+
         Ok(ColumnValue::Json(json_value))
     }
 
@@ -184,7 +208,7 @@ mod tests {
         data.extend_from_slice(b"hello");
         let mut cursor = Cursor::new(data.as_slice());
         let metadata = ColumnMetadata::new(SrcColumnType::Blob as u8, 4); // 4-byte length
-        
+
         let result = decoder.decode(&mut cursor, &metadata).unwrap();
         assert_eq!(result, ColumnValue::Blob(b"hello".to_vec()));
     }
@@ -197,7 +221,7 @@ mod tests {
         data.extend_from_slice(json_str.as_bytes());
         let mut cursor = Cursor::new(data.as_slice());
         let metadata = ColumnMetadata::new(SrcColumnType::Json as u8, 4);
-        
+
         let result = decoder.decode(&mut cursor, &metadata).unwrap();
         if let ColumnValue::Json(json_val) = result {
             assert_eq!(json_val["key"], "value");

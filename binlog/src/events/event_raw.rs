@@ -1,9 +1,9 @@
-use std::cell::RefCell;
-use std::rc::Rc;
-use common::err::decode_error::{Needed, ReError};
-use common::err::decode_error::ReError::Incomplete;
 use crate::events::event_header::Header;
 use crate::events::log_context::{ILogContext, LogContextRef};
+use common::err::decode_error::ReError::Incomplete;
+use common::err::decode_error::{Needed, ReError};
+use std::cell::RefCell;
+use std::rc::Rc;
 
 pub type HeaderRef = Rc<RefCell<Header>>;
 
@@ -48,17 +48,22 @@ impl EventRaw {
 }
 
 impl EventRaw {
-
     /// input &[u8] 转为 Vec<EventRaw>， 并返回剩余数组
-    pub fn steam_to_event_raw(input: &[u8], context: LogContextRef) -> Result<(Vec<u8>, Vec<EventRaw>), ReError> {
-        let header_len = context.borrow_mut().get_format_description().common_header_len as usize;
+    pub fn steam_to_event_raw(
+        input: &[u8],
+        context: LogContextRef,
+    ) -> Result<(Vec<u8>, Vec<EventRaw>), ReError> {
+        let header_len = context
+            .borrow_mut()
+            .get_format_description()
+            .common_header_len as usize;
         let mut event_raws = Vec::<EventRaw>::new();
 
         if input.len() < header_len {
             return Ok((Vec::from(input), event_raws));
         }
 
-        let mut bytes : Vec<u8> = Vec::from(input);
+        let mut bytes: Vec<u8> = Vec::from(input);
         let mut no_enough_data = false;
         let mut idx = 0;
         loop {
@@ -73,22 +78,18 @@ impl EventRaw {
                 Ok((remaining, raw)) => {
                     event_raws.push(raw);
                     bytes = remaining;
-                },
+                }
                 Err(e) => {
                     match &e {
-                        Incomplete(need) => {
-                            match need {
-                                Needed::NoEnoughData => {
-                                    no_enough_data = true;
-                                },
-                                _ => {
-                                    return Err(e);
-                                }
+                        Incomplete(need) => match need {
+                            Needed::NoEnoughData => {
+                                no_enough_data = true;
+                            }
+                            _ => {
+                                return Err(e);
                             }
                         },
-                        _ => {
-                            return Err(e)
-                        }
+                        _ => return Err(e),
                     };
                 }
             };
@@ -97,7 +98,12 @@ impl EventRaw {
     }
 
     /// 不提前计算crc的popup
-    fn popup(bytes: &[u8], header_len: usize, context: LogContextRef, _idx: i32) -> Result<(Vec<u8>, EventRaw), ReError> {
+    fn popup(
+        bytes: &[u8],
+        header_len: usize,
+        context: LogContextRef,
+        _idx: i32,
+    ) -> Result<(Vec<u8>, EventRaw), ReError> {
         let header_bytes = &bytes[0..header_len];
         // if idx == 8 {
         //     println!("{:?}", header_bytes.clone());

@@ -1,13 +1,13 @@
-use std::collections::HashMap;
-use std::io::Cursor;
-use common::err::decode_error::{ReError, ErrorContext};
 use crate::b_type::LogEventType;
+use crate::decoder::event_decoder_registry::{DecoderPriority, EventDecoder};
+use crate::decoder::table_cache_manager::TableCacheManager;
 use crate::events::binlog_event::BinlogEvent;
 use crate::events::event_raw::HeaderRef;
 use crate::events::log_context::LogContextRef;
-use crate::decoder::table_cache_manager::TableCacheManager;
-use crate::decoder::event_decoder_registry::{EventDecoder, DecoderPriority};
 use crate::events::protocol::table_map_event::TableMapEvent;
+use common::err::decode_error::{ErrorContext, ReError};
+use std::collections::HashMap;
+use std::io::Cursor;
 
 /// Decoder for PARTIAL_UPDATE_ROWS_EVENT (MySQL 8.0+)
 ///
@@ -40,9 +40,15 @@ use crate::events::protocol::table_map_event::TableMapEvent;
 pub struct PartialUpdateRowsEventDecoder;
 
 impl EventDecoder for PartialUpdateRowsEventDecoder {
-    fn event_type(&self) -> u8 { LogEventType::PARTIAL_UPDATE_ROWS_EVENT.as_u8() }
-    fn name(&self) -> &'static str { "PartialUpdateRowsEventDecoder" }
-    fn priority(&self) -> DecoderPriority { DecoderPriority::High }
+    fn event_type(&self) -> u8 {
+        LogEventType::PARTIAL_UPDATE_ROWS_EVENT.as_u8()
+    }
+    fn name(&self) -> &'static str {
+        "PartialUpdateRowsEventDecoder"
+    }
+    fn priority(&self) -> DecoderPriority {
+        DecoderPriority::High
+    }
 
     fn decode(
         &self,
@@ -65,9 +71,15 @@ impl EventDecoder for PartialUpdateRowsEventDecoder {
 pub struct HeartbeatLogEventV2Decoder;
 
 impl EventDecoder for HeartbeatLogEventV2Decoder {
-    fn event_type(&self) -> u8 { LogEventType::HEARTBEAT_LOG_EVENT_V2.as_u8() }
-    fn name(&self) -> &'static str { "HeartbeatLogEventV2Decoder" }
-    fn priority(&self) -> DecoderPriority { DecoderPriority::Normal }
+    fn event_type(&self) -> u8 {
+        LogEventType::HEARTBEAT_LOG_EVENT_V2.as_u8()
+    }
+    fn name(&self) -> &'static str {
+        "HeartbeatLogEventV2Decoder"
+    }
+    fn priority(&self) -> DecoderPriority {
+        DecoderPriority::Normal
+    }
 
     fn decode(
         &self,
@@ -84,13 +96,13 @@ impl EventDecoder for HeartbeatLogEventV2Decoder {
 
         // Read the enhanced heartbeat data
         let remaining_data = cursor.get_ref().len() - cursor.position() as usize;
-        
+
         if remaining_data < 4 {
             return Err(ReError::invalid_data_format_with_length(
                 "HeartbeatLogEventV2 too short".to_string(),
                 error_context,
                 Some(4),
-                Some(remaining_data)
+                Some(remaining_data),
             ));
         }
 
@@ -106,9 +118,15 @@ impl EventDecoder for HeartbeatLogEventV2Decoder {
 pub struct TransactionContextEventDecoder;
 
 impl EventDecoder for TransactionContextEventDecoder {
-    fn event_type(&self) -> u8 { LogEventType::TRANSACTION_CONTEXT_EVENT.as_u8() }
-    fn name(&self) -> &'static str { "TransactionContextEventDecoder" }
-    fn priority(&self) -> DecoderPriority { DecoderPriority::Normal }
+    fn event_type(&self) -> u8 {
+        LogEventType::TRANSACTION_CONTEXT_EVENT.as_u8()
+    }
+    fn name(&self) -> &'static str {
+        "TransactionContextEventDecoder"
+    }
+    fn priority(&self) -> DecoderPriority {
+        DecoderPriority::Normal
+    }
 
     fn decode(
         &self,
@@ -125,13 +143,13 @@ impl EventDecoder for TransactionContextEventDecoder {
 
         // Read basic transaction context data
         let remaining_data = cursor.get_ref().len() - cursor.position() as usize;
-        
+
         if remaining_data < 8 {
             return Err(ReError::invalid_data_format_with_length(
                 "TransactionContextEvent too short".to_string(),
                 error_context,
                 Some(8),
-                Some(remaining_data)
+                Some(remaining_data),
             ));
         }
 
@@ -141,7 +159,7 @@ impl EventDecoder for TransactionContextEventDecoder {
         // - Thread ID
         // - Sequence number
         // - Other transaction metadata
-        
+
         Ok(BinlogEvent::TRANSACTION_CONTEXT)
     }
 }
@@ -152,9 +170,15 @@ impl EventDecoder for TransactionContextEventDecoder {
 pub struct ViewChangeEventDecoder;
 
 impl EventDecoder for ViewChangeEventDecoder {
-    fn event_type(&self) -> u8 { LogEventType::VIEW_CHANGE_EVENT.as_u8() }
-    fn name(&self) -> &'static str { "ViewChangeEventDecoder" }
-    fn priority(&self) -> DecoderPriority { DecoderPriority::Normal }
+    fn event_type(&self) -> u8 {
+        LogEventType::VIEW_CHANGE_EVENT.as_u8()
+    }
+    fn name(&self) -> &'static str {
+        "ViewChangeEventDecoder"
+    }
+    fn priority(&self) -> DecoderPriority {
+        DecoderPriority::Normal
+    }
 
     fn decode(
         &self,
@@ -171,13 +195,13 @@ impl EventDecoder for ViewChangeEventDecoder {
 
         // Read view change data
         let remaining_data = cursor.get_ref().len() - cursor.position() as usize;
-        
+
         if remaining_data < 16 {
             return Err(ReError::invalid_data_format_with_length(
                 "ViewChangeEvent too short".to_string(),
                 error_context,
                 Some(16),
-                Some(remaining_data)
+                Some(remaining_data),
             ));
         }
 
@@ -186,7 +210,7 @@ impl EventDecoder for ViewChangeEventDecoder {
         // - View ID
         // - Certification info
         // - Member information
-        
+
         Ok(BinlogEvent::VIEW_CHANGE)
     }
 }
@@ -197,9 +221,15 @@ impl EventDecoder for ViewChangeEventDecoder {
 pub struct XaPrepareLogEventDecoder;
 
 impl EventDecoder for XaPrepareLogEventDecoder {
-    fn event_type(&self) -> u8 { LogEventType::XA_PREPARE_LOG_EVENT.as_u8() }
-    fn name(&self) -> &'static str { "XaPrepareLogEventDecoder" }
-    fn priority(&self) -> DecoderPriority { DecoderPriority::High }
+    fn event_type(&self) -> u8 {
+        LogEventType::XA_PREPARE_LOG_EVENT.as_u8()
+    }
+    fn name(&self) -> &'static str {
+        "XaPrepareLogEventDecoder"
+    }
+    fn priority(&self) -> DecoderPriority {
+        DecoderPriority::High
+    }
 
     fn decode(
         &self,
@@ -216,18 +246,18 @@ impl EventDecoder for XaPrepareLogEventDecoder {
 
         // Read XA prepare data
         let remaining_data = cursor.get_ref().len() - cursor.position() as usize;
-        
+
         if remaining_data < 8 {
             return Err(ReError::invalid_data_format_with_length(
                 "XaPrepareLogEvent too short".to_string(),
                 error_context,
                 Some(8),
-                Some(remaining_data)
+                Some(remaining_data),
             ));
         }
 
         // 按真实布局解析 XID: one_phase(1) + format_id(4) + gtrid_len(4) + bqual_len(4) + gtrid + bqual
-        
+
         use crate::events::protocol::xa_prepare_log_event::parse_xa_prepare_log_event;
 
         let event = parse_xa_prepare_log_event(cursor).map_err(|e| {
@@ -243,7 +273,9 @@ impl EventDecoder for XaPrepareLogEventDecoder {
 }
 
 /// Function to register MySQL 8.0 specific decoders
-pub fn register_mysql8_decoders(registry: &crate::decoder::event_decoder_registry::EventDecoderRegistry) -> Result<(), ReError> {
+pub fn register_mysql8_decoders(
+    registry: &crate::decoder::event_decoder_registry::EventDecoderRegistry,
+) -> Result<(), ReError> {
     // Register MySQL 8.0+ specific event decoders
     //
     // 注意: TRANSACTION_PAYLOAD_EVENT(压缩事务)不在此注册。
@@ -267,10 +299,10 @@ mod tests {
     #[test]
     fn test_mysql8_decoder_registration() {
         let registry = EventDecoderRegistry::new();
-        
+
         // Test registration of MySQL 8.0 decoders
         assert!(register_mysql8_decoders(&registry).is_ok());
-        
+
         // Verify that the decoders are registered
         //
         // TRANSACTION_PAYLOAD_EVENT 由 LogEventDecoder::event_parse 特殊展开(含解压)，
@@ -287,7 +319,7 @@ mod tests {
     fn test_decoder_priorities() {
         let partial_update_decoder = PartialUpdateRowsEventDecoder;
         let xa_prepare_decoder = XaPrepareLogEventDecoder;
-        
+
         // Verify that critical decoders have high priority
         assert_eq!(partial_update_decoder.priority(), DecoderPriority::High);
         assert_eq!(xa_prepare_decoder.priority(), DecoderPriority::High);
@@ -297,9 +329,9 @@ mod tests {
     /// 缺少前置 `Table_map` 时必须报"找不到 table map"，而不是静默产出空行。
     #[test]
     fn test_partial_update_rows_requires_table_map() {
+        use crate::events::log_context::LogContext;
         use std::cell::RefCell;
         use std::rc::Rc;
-        use crate::events::log_context::LogContext;
 
         let decoder = PartialUpdateRowsEventDecoder;
 
@@ -327,7 +359,13 @@ mod tests {
         let context = Rc::new(RefCell::new(LogContext::default()));
 
         let err = decoder
-            .decode(&mut Cursor::new(body.as_slice()), header, context, None, None)
+            .decode(
+                &mut Cursor::new(body.as_slice()),
+                header,
+                context,
+                None,
+                None,
+            )
             .expect_err("without a preceding Table_map the row event must fail loudly");
 
         let message = format!("{}", err);

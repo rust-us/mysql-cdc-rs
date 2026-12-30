@@ -2,8 +2,8 @@ use std::path::Path;
 
 use getset::{Getters, Setters};
 
-use common::err::CResult;
 use common::err::decode_error::ReError;
+use common::err::CResult;
 
 use crate::storage::storage_config::SEGMENT_FILE_PRE;
 
@@ -21,11 +21,7 @@ pub struct SegmentFile {
 
 impl SegmentFile {
     pub fn new(path: String, name: String, size: u64) -> Self {
-        Self {
-            path,
-            name,
-            size,
-        }
+        Self { path, name, size }
     }
 
     /// /a/s/rlog-{version}-{id}-{index}.log
@@ -33,15 +29,15 @@ impl SegmentFile {
         let path = file_path.to_string();
         let p = Path::new(file_path);
         let size = p.metadata()?.len();
-        let os_name = p.file_name().ok_or(ReError::String("segment file not exists.".to_string()))?;
-        let name = os_name.to_str().ok_or(ReError::String("segment file not exists.".to_string()))?.to_string();
-        Ok(Self {
-            path,
-            name,
-            size,
-        })
+        let os_name = p
+            .file_name()
+            .ok_or(ReError::String("segment file not exists.".to_string()))?;
+        let name = os_name
+            .to_str()
+            .ok_or(ReError::String("segment file not exists.".to_string()))?
+            .to_string();
+        Ok(Self { path, name, size })
     }
-
 
     /// 判断文件: rlog-{version}-{id}-{index}.log
     pub fn is_segment_file(file_name: &str) -> CResult<bool> {

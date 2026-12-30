@@ -23,7 +23,7 @@ impl R {
         }
     }
 
-    pub fn error(code:u16, msg: &str) -> Self {
+    pub fn error(code: u16, msg: &str) -> Self {
         R {
             code,
             message: msg.to_string(),

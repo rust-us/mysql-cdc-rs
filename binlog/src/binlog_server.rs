@@ -1,11 +1,11 @@
-use std::collections::HashMap;
-use std::sync::{Arc, Mutex};
-use lazy_static::lazy_static;
+use crate::ast::query_parser::TableInfoBuilder;
+use crate::events::protocol::table_map_event::TableMapEvent;
 use common::binlog::column::column_type::SrcColumnType;
 use common::err::decode_error::ReError;
 use common::server::Server;
-use crate::ast::query_parser::TableInfoBuilder;
-use crate::events::protocol::table_map_event::TableMapEvent;
+use lazy_static::lazy_static;
+use std::collections::HashMap;
+use std::sync::{Arc, Mutex};
 
 lazy_static! {
     /// 临时验证，作废
@@ -26,9 +26,7 @@ lazy_static! {
 }
 
 #[derive(Debug)]
-pub struct BinlogServer {
-
-}
+pub struct BinlogServer {}
 
 unsafe impl Send for BinlogServer {}
 
@@ -49,9 +47,7 @@ impl Server for BinlogServer {
 
 impl BinlogServer {
     pub fn new() -> Self {
-        BinlogServer {
-
-        }
+        BinlogServer {}
     }
 
     // pub fn put_table_info(&mut self, table_info: Option<TableInfo>) {
@@ -61,8 +57,8 @@ impl BinlogServer {
 
 #[cfg(test)]
 mod test {
-    use tracing::debug;
     use common::log::tracing_factory::TracingFactory;
+    use tracing::debug;
 
     #[test]
     fn test() {

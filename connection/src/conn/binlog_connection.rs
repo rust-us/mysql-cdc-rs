@@ -2,15 +2,8 @@ use std::cell::RefCell;
 use std::rc::Rc;
 use std::sync::Arc;
 
-use tracing::instrument;
-use binlog::alias::mysql::gtid::gtid::Gtid;
-use binlog::events::log_context::{LogContext, LogContextRef};
-use common::err::CResult;
-use common::err::decode_error::ReError;
-use common::binlog::row::row_string::RowString;
-use common::server::Server;
 use crate::binlog::binlog_events::BinlogEvents;
-use crate::binlog::binlog_events_wrapper::{BinlogEventsWrapper};
+use crate::binlog::binlog_events_wrapper::BinlogEventsWrapper;
 use crate::binlog::binlog_options::{BinlogOptions, BinlogOptionsRef};
 use crate::binlog::starting_strategy::StartingStrategy;
 use crate::commands::dump_binlog_command::DumpBinlogCommand;
@@ -19,9 +12,15 @@ use crate::conn::connection::{Connection, IConnection};
 use crate::conn::connection_options::ConnectionOptions;
 use crate::conn::packet_channel::PacketChannel;
 use crate::conn::query_result::StreamQueryResult;
+use binlog::alias::mysql::gtid::gtid::Gtid;
+use binlog::events::log_context::{LogContext, LogContextRef};
+use common::binlog::row::row_string::RowString;
+use common::err::decode_error::ReError;
+use common::err::CResult;
+use common::server::Server;
+use tracing::instrument;
 
 pub trait IBinlogConnection: IConnection {
-
     ///
     ///
     /// # Arguments
@@ -30,7 +29,6 @@ pub trait IBinlogConnection: IConnection {
     ///
     /// returns: Result<BinlogEvents, ReError>
     fn binlog(&mut self, payload_buffer_size: usize) -> CResult<BinlogEventsWrapper>;
-
 }
 
 /// BinlogClient capability
@@ -77,12 +75,15 @@ impl BinlogConnection {
 }
 
 impl BinlogConnection {
-    fn replicate_mysql(channel: &mut Arc<RefCell<PacketChannel>>,
-                       options: &ConnectionOptions,
-                       server_id: u32) -> CResult<()> {
-
+    fn replicate_mysql(
+        channel: &mut Arc<RefCell<PacketChannel>>,
+        options: &ConnectionOptions,
+        server_id: u32,
+    ) -> CResult<()> {
         if options.binlog.is_none() {
-            return Err(ReError::ConnectionError(String::from("BinlogOptions is not found")))
+            return Err(ReError::ConnectionError(String::from(
+                "BinlogOptions is not found",
+            )));
         }
 
         let binlog_ = options.binlog.as_ref().unwrap();
@@ -94,7 +95,9 @@ impl BinlogConnection {
                     binlog_.borrow().filename.clone(),
                     binlog_.borrow().position,
                 );
-                channel.borrow_mut().write_packet(&command.serialize(&gtid_set)?, 0)?
+                channel
+                    .borrow_mut()
+                    .write_packet(&command.serialize(&gtid_set)?, 0)?
             } else {
                 return Err(ReError::String("GtidSet was not specified".to_string()));
             }
@@ -105,12 +108,13 @@ impl BinlogConnection {
                 binlog_.borrow().position,
             );
 
-            channel.borrow_mut().write_packet(&command.serialize()?, 0)?
+            channel
+                .borrow_mut()
+                .write_packet(&command.serialize()?, 0)?
         }
 
         Ok(())
     }
-
 }
 
 #[async_trait::async_trait]
@@ -139,7 +143,6 @@ impl IConnection for BinlogConnection {
 }
 
 impl IBinlogConnection for BinlogConnection {
-
     #[instrument]
     fn binlog(&mut self, payload_buffer_size: usize) -> CResult<BinlogEventsWrapper> {
         self.try_connect().expect("binlog try_connect");
@@ -166,11 +169,15 @@ impl IBinlogConnection for BinlogConnection {
 
         BinlogConnection::replicate_mysql(&mut channel.clone(), &self.conn.options, server_id)?;
 
-        let binlogs = BinlogEvents::new(channel.clone(), self.log_context.clone(), checksum, payload_buffer_size)?;
+        let binlogs = BinlogEvents::new(
+            channel.clone(),
+            self.log_context.clone(),
+            checksum,
+            payload_buffer_size,
+        )?;
         Ok(BinlogEventsWrapper::new(Arc::new(RefCell::new(binlogs))))
     }
 }
-
 
 // 注意：原来的单元测试已移动到 connection/tests/integration_tests.rs
 // 这些测试需要真实的 MySQL 服务器，因此更适合作为集成测试运行

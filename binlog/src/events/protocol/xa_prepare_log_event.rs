@@ -69,7 +69,12 @@ impl XaPrepareLogEvent {
 
     /// XID 文本表示: `gtrid/bqual/format_id`(与 MySQL 的 XID 打印格式一致)
     pub fn xid_str(&self) -> String {
-        format!("{}/{}/{}", self.gtrid_str(), self.bqual_str(), self.format_id)
+        format!(
+            "{}/{}/{}",
+            self.gtrid_str(),
+            self.bqual_str(),
+            self.format_id
+        )
     }
 }
 

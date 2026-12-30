@@ -1,11 +1,11 @@
-use std::cell::RefCell;
-use std::rc::Rc;
-use tracing::debug;
-use common::binlog::PAYLOAD_BUFFER_SIZE;
-use common::err::decode_error::{ReError};
 use crate::alias::mysql::gtid::gtid_set::GtidSet;
 use crate::decoder::binlog_decoder::BinlogReader;
 use crate::decoder::bytes_binlog_reader::BytesBinlogReader;
+use common::binlog::PAYLOAD_BUFFER_SIZE;
+use common::err::decode_error::ReError;
+use std::cell::RefCell;
+use std::rc::Rc;
+use tracing::debug;
 
 use crate::events::binlog_event::BinlogEvent;
 use crate::events::log_context::{ILogContext, LogContext, LogContextRef};
@@ -24,13 +24,21 @@ pub trait IEventFactory {
     /// * `input`:
     /// * `skip_magic_buffer`:  是否跳过magic_number. true 表明已经跳过了（也就是说bytes中不存在magic_buffer）。 false指仍需执行 magic_number校验
     /// Parse bytes into binlog events
-    /// 
+    ///
     /// Returns: Result<(remaining_bytes, events), ReError>
     ///
-    fn parser_bytes(&mut self, input: &[u8], options: &EventReaderOption) -> Result<(Vec<u8>, Vec<BinlogEvent>), ReError>;
+    fn parser_bytes(
+        &mut self,
+        input: &[u8],
+        options: &EventReaderOption,
+    ) -> Result<(Vec<u8>, Vec<BinlogEvent>), ReError>;
 
     /// 从 Iterator 读取 binlog
-    fn parser_iter(&mut self, iter: impl Iterator<Item=Result<Vec<u8>, impl Into<ReError>>>, options: &EventReaderOption);
+    fn parser_iter(
+        &mut self,
+        iter: impl Iterator<Item = Result<Vec<u8>, impl Into<ReError>>>,
+        options: &EventReaderOption,
+    );
 
     /// 得到 EventFactory 实例后， BinlogReader 的上下文信息
     fn get_context(&self) -> LogContextRef;
@@ -52,7 +60,11 @@ impl IEventFactory for EventFactory {
         EventFactory::_new(skip_magic_buffer, Some(gtid_set))
     }
 
-    fn parser_bytes(&mut self, input: &[u8], options: &EventReaderOption) -> Result<(Vec<u8>, Vec<BinlogEvent>), ReError> {
+    fn parser_bytes(
+        &mut self,
+        input: &[u8],
+        options: &EventReaderOption,
+    ) -> Result<(Vec<u8>, Vec<BinlogEvent>), ReError> {
         EventFactory::print_env(options);
 
         let iter = self.reader.read_events(input);
@@ -76,7 +88,11 @@ impl IEventFactory for EventFactory {
     }
 
     // #[instrument]
-    fn parser_iter(&mut self, iter: impl Iterator<Item=Result<Vec<u8>, impl Into<ReError>>>, options: &EventReaderOption) {
+    fn parser_iter(
+        &mut self,
+        iter: impl Iterator<Item = Result<Vec<u8>, impl Into<ReError>>>,
+        options: &EventReaderOption,
+    ) {
         EventFactory::print_env(options);
 
         let mut remaing = Vec::new();
@@ -99,7 +115,7 @@ impl IEventFactory for EventFactory {
                         }
 
                         // event_list 异步往下走， 所有权往下移。
-                        if !event_list.is_empty()    {
+                        if !event_list.is_empty() {
                             if options.is_debug() {
                                 debug!("\n{:?}", event_list);
                             }
@@ -112,13 +128,13 @@ impl IEventFactory for EventFactory {
                         // todo
                         break;
                     }
-                },
+                }
                 Err(_e) => {
                     println!("iter get error");
 
                     // todo
                     break;
-                },
+                }
             };
         }
     }
@@ -130,10 +146,8 @@ impl IEventFactory for EventFactory {
 }
 
 impl EventFactory {
-
     fn _new(skip_magic_buffer: bool, gtid_set: Option<GtidSet>) -> EventFactory {
-
-        let _context:LogContext = if gtid_set.is_some() {
+        let _context: LogContext = if gtid_set.is_some() {
             // 将gtid传输至context中，供decode使用
             LogContext::new_with_gtid(LogFilePosition::new("BytesBinlogReader"), gtid_set.unwrap())
         } else {
@@ -144,15 +158,10 @@ impl EventFactory {
 
         let reader = BytesBinlogReader::new(context.clone(), skip_magic_buffer).unwrap();
 
-        EventFactory {
-            reader,
-            context
-        }
+        EventFactory { reader, context }
     }
 
-    fn print_env(_options: &EventReaderOption) {
-
-    }
+    fn print_env(_options: &EventReaderOption) {}
 }
 
 impl Default for EventFactory {

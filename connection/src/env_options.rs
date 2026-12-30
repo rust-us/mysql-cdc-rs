@@ -1,6 +1,6 @@
+use serde::Serialize;
 use std::cell::RefCell;
 use std::sync::Arc;
-use serde::Serialize;
 
 pub type EnvOptionsRef = Arc<RefCell<EnvOptions>>;
 
@@ -14,11 +14,8 @@ pub struct EnvOptions {
 }
 
 impl EnvOptions {
-    pub fn new(debug: bool, blocked: bool,) -> Self {
-        EnvOptions {
-            debug,
-            blocked,
-        }
+    pub fn new(debug: bool, blocked: bool) -> Self {
+        EnvOptions { debug, blocked }
     }
 
     pub fn debug() -> Self {
@@ -28,7 +25,6 @@ impl EnvOptions {
     pub fn blocked() -> Self {
         EnvOptions::new(false, true)
     }
-
 }
 
 impl Default for EnvOptions {

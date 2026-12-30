@@ -31,7 +31,6 @@ struct EntryRingBuffer {
     entry_buffer_num: usize,
     // entry缓存
     entry_buffer: Vec<Option<Rc<StorageEntry>>>,
-
 }
 
 impl EntryRingBuffer {
@@ -51,9 +50,7 @@ impl EntryRingBuffer {
     pub fn get(&self, index: u64) -> Option<Rc<StorageEntry>> {
         let e = &self.entry_buffer[self.offset(index)];
         match e {
-            None => {
-                None
-            }
+            None => None,
             Some(e) => {
                 if *e.index() == index {
                     Some(Rc::clone(e))
@@ -70,7 +67,11 @@ impl EntryRingBuffer {
 }
 
 impl RelayLogStorage {
-    pub fn new(storage_config: &StorageConfig, dst_db_name: String, dst_table_name: String) -> CResult<Self> {
+    pub fn new(
+        storage_config: &StorageConfig,
+        dst_db_name: String,
+        dst_table_name: String,
+    ) -> CResult<Self> {
         let segment_manager = SegmentManager::new(storage_config, &dst_db_name, &dst_table_name)?;
         let entry_buffer = EntryRingBuffer::new(*storage_config.entry_buffer_num());
         Ok(Self {

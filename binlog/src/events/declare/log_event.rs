@@ -1,10 +1,10 @@
-use std::collections::HashMap;
-use std::io::Cursor;
-use common::err::decode_error::ReError;
 use crate::decoder::table_cache_manager::TableCacheManager;
 use crate::events::event_raw::HeaderRef;
 use crate::events::log_context::LogContextRef;
 use crate::events::protocol::table_map_event::TableMapEvent;
+use common::err::decode_error::ReError;
+use std::collections::HashMap;
+use std::io::Cursor;
 
 /// 3 is MySQL 4.x; 4 is MySQL 5.0.0. Compared to version 3, version 4 has: -
 /// a different Start_log_event, which includes info about the binary log
@@ -57,7 +57,6 @@ pub const QUERY_HEADER_MINIMAL_LEN: u8 = 4 + 4 + 1 + 2;
 pub const QUERY_HEADER_LEN: u8 = QUERY_HEADER_MINIMAL_LEN + 2;
 
 pub trait LogEvent {
-
     /// 事件名
     fn get_type_name(&self) -> String;
 
@@ -71,5 +70,7 @@ pub trait LogEvent {
         context: LogContextRef,
         table_map: Option<&HashMap<u64, TableMapEvent>>,
         table_cache_manager: Option<&TableCacheManager>,
-    ) -> Result<Self, ReError> where Self: Sized;
+    ) -> Result<Self, ReError>
+    where
+        Self: Sized;
 }

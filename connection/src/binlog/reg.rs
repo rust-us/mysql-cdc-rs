@@ -1,5 +1,5 @@
+use crate::binlog::binlog_events_wrapper::BinlogEventsHolderRef;
 use std::collections::HashMap;
-use crate::binlog::binlog_events_wrapper::{BinlogEventsHolderRef};
 
 // 定义一个函数签名，用于注册的函数
 pub type Callback = fn(BinlogEventsHolderRef, usize) -> bool;
@@ -18,12 +18,21 @@ impl FunctionRegistry {
     }
 
     /// 注册函数
-    pub fn register_function(&mut self, name: &'static str, callback: fn(BinlogEventsHolderRef, usize) -> bool) {
+    pub fn register_function(
+        &mut self,
+        name: &'static str,
+        callback: fn(BinlogEventsHolderRef, usize) -> bool,
+    ) {
         self.callbacks.insert(name, callback);
     }
 
     /// 调用已注册的函数
-    pub fn call_function(&self, name: &'static str, arg: BinlogEventsHolderRef, step: usize) -> Option<bool> {
+    pub fn call_function(
+        &self,
+        name: &'static str,
+        arg: BinlogEventsHolderRef,
+        step: usize,
+    ) -> Option<bool> {
         if let Some(callback) = self.callbacks.get(name) {
             Some(callback(arg, step))
         } else {
@@ -52,11 +61,20 @@ mod test {
             }
         }
 
-        pub fn register_function(&mut self, name: &'static str, callback: fn(EventHandlerRef, usize) -> bool) {
+        pub fn register_function(
+            &mut self,
+            name: &'static str,
+            callback: fn(EventHandlerRef, usize) -> bool,
+        ) {
             self.callbacks.insert(name, callback);
         }
 
-        pub fn call_function(&self, name: &'static str, arg: EventHandlerRef, step: usize) -> Option<bool> {
+        pub fn call_function(
+            &self,
+            name: &'static str,
+            arg: EventHandlerRef,
+            step: usize,
+        ) -> Option<bool> {
             if let Some(callback) = self.callbacks.get(name) {
                 Some(callback(arg, step))
             } else {
@@ -84,7 +102,6 @@ mod test {
             }
         }
 
-
         fn end_of_elapsed_time(&mut self) {
             let end_time = Instant::now();
 
@@ -93,7 +110,6 @@ mod test {
         }
     }
 
-
     /// 事件函数
     #[allow(dead_code)]
     fn end_of_elapsed_time(wrapper: EventHandlerRef, _x: usize) -> bool {
@@ -101,7 +117,7 @@ mod test {
 
         true
     }
-    
+
     // 示例函数1
     fn add_one(a: EventHandlerRef, _x: usize) -> bool {
         a.borrow_mut().end_of_elapsed_time();

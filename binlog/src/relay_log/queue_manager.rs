@@ -1,23 +1,21 @@
+use common::err::CResult;
+use ringbuffer::{AllocRingBuffer, RingBuffer};
 use std::collections::HashMap;
 use std::future::Future;
 use std::sync::{Arc, RwLock};
 use std::task::{Context, Poll, RawWaker, RawWakerVTable, Waker};
-use ringbuffer::{AllocRingBuffer, RingBuffer};
 use tracing::debug;
-use common::err::CResult;
 
 pub const DEFAULT_MAX_ALLOC_RING_BUFFER_LEN: usize = 5120;
 
 /// 队列管理器。
 pub struct QueueManager<T> {
     queue_maps: HashMap<u64, Arc<RwLock<QueueRingBuffer<T>>>>,
-    
 }
 
 /// 队列管理器配置
 pub struct QueueManagerOptions {
     queue_default_capacity: usize,
-
 }
 
 /// Singleton using Mutex, which allows declaring a static variable with lazy initialization at first access.
@@ -26,11 +24,9 @@ pub struct QueueRingBuffer<T> {
     queue: AllocRingBuffer<T>,
 }
 
-
 /// Singleton using Mutex, which allows declaring a static variable with lazy initialization at first access.
 #[derive(Debug)]
-pub struct QueueRingBufferBlocked {
-}
+pub struct QueueRingBufferBlocked {}
 
 pub trait Wake: Clone {
     fn wake(&self);
@@ -43,16 +39,14 @@ struct WakeInstance {
 
 impl WakeInstance {
     pub fn new(thread: std::thread::Thread) -> Self {
-        Self {
-            inner: thread
-        }
+        Self { inner: thread }
     }
 }
 
 impl Wake for WakeInstance {
     fn wake(&self) {
         debug!("wake instance call wake, unpark thread.");
-        self.inner.unpark();        // 唤醒线程
+        self.inner.unpark(); // 唤醒线程
     }
 }
 
@@ -60,15 +54,15 @@ impl Wake for WakeInstance {
 fn create_raw_waker<W: Wake>(wake: W) -> RawWaker {
     debug!("create a raw waker.");
     RawWaker::new(
-        Box::into_raw(Box::new(wake)) as *const(),
+        Box::into_raw(Box::new(wake)) as *const (),
         &RawWakerVTable::new(
             |data| unsafe {
                 debug!("raw waker vtable clone");
-                create_raw_waker((&*(data as *const W)).clone())    // 把data克隆一份(要求泛型W必须实现Clone Trait)，重新生成RawWaker
+                create_raw_waker((&*(data as *const W)).clone()) // 把data克隆一份(要求泛型W必须实现Clone Trait)，重新生成RawWaker
             },
             |data| unsafe {
                 debug!("raw waker vtable wake");
-                Box::from_raw(data as *mut W).wake()        // data就是wake实例， 调用wake实例的wake方法唤醒线程
+                Box::from_raw(data as *mut W).wake() // data就是wake实例， 调用wake实例的wake方法唤醒线程
             },
             |data| unsafe {
                 debug!("raw waker vtable wake_by_ref");
@@ -77,8 +71,8 @@ fn create_raw_waker<W: Wake>(wake: W) -> RawWaker {
             |data| unsafe {
                 debug!("raw waker vtable drop");
                 drop(Box::from_raw(data as *mut W))
-            }
-        )
+            },
+        ),
     )
 }
 
@@ -102,7 +96,7 @@ impl QueueRingBufferBlocked {
                 Poll::Ready(t) => {
                     debug!("future is ready, return is final result.");
                     return t;
-                },
+                }
                 Poll::Pending => {
                     debug!("future is not ready, register waker, wait util ready.");
                     std::thread::park();
@@ -112,18 +106,25 @@ impl QueueRingBufferBlocked {
     }
 }
 
-impl <T> QueueManager<T> {
+impl<T> QueueManager<T> {
     pub fn new() -> Self {
         QueueManager {
             queue_maps: HashMap::<u64, Arc<RwLock<QueueRingBuffer<T>>>>::new(),
         }
     }
 
-    pub fn get_queue(&mut self, binlog_reader_id:u64, or_default_option: QueueManagerOptions) -> Option<Arc<RwLock<QueueRingBuffer<T>>>> {
+    pub fn get_queue(
+        &mut self,
+        binlog_reader_id: u64,
+        or_default_option: QueueManagerOptions,
+    ) -> Option<Arc<RwLock<QueueRingBuffer<T>>>> {
         if !self.queue_maps.contains_key(&binlog_reader_id) {
-            let buffer = QueueRingBuffer::<T>::new_with_capacity(or_default_option.get_queue_default_capacity());
+            let buffer = QueueRingBuffer::<T>::new_with_capacity(
+                or_default_option.get_queue_default_capacity(),
+            );
 
-            self.queue_maps.insert(binlog_reader_id, Arc::new(RwLock::new(buffer)));
+            self.queue_maps
+                .insert(binlog_reader_id, Arc::new(RwLock::new(buffer)));
         }
 
         let ring_buffer_maybe = self.queue_maps.get(&binlog_reader_id);
@@ -161,9 +162,7 @@ impl<T> Default for QueueRingBuffer<T> {
 
 impl<T> QueueRingBuffer<T> {
     pub fn new(buffer: AllocRingBuffer<T>) -> Self {
-        QueueRingBuffer {
-            queue: buffer,
-        }
+        QueueRingBuffer { queue: buffer }
     }
 
     pub fn new_with_capacity(capacity: usize) -> Self {
@@ -205,16 +204,15 @@ impl<T> QueueRingBuffer<T> {
 
 #[cfg(test)]
 mod test {
-    use tracing::debug;
-    use common::log::tracing_factory::TracingFactory;
     use crate::events::binlog_event::BinlogEvent;
     use crate::events::event_header::Header;
     use crate::events::protocol::xid_event::XidLogEvent;
     use crate::relay_log::queue_manager::{QueueManager, QueueManagerOptions};
+    use common::log::tracing_factory::TracingFactory;
+    use tracing::debug;
 
     #[test]
     fn test_cap() {
-
         TracingFactory::init_log(true);
         debug!("QueueManager");
 
@@ -278,7 +276,6 @@ mod test {
 
     #[test]
     fn test_new_and_pop() {
-
         // new
         let mut manager = QueueManager::<BinlogEvent>::new();
 
@@ -288,9 +285,15 @@ mod test {
         let queue_ref = queue_may.unwrap();
 
         // push
-        let rs = queue_ref.write().expect("queue_ref write 失败").push(BinlogEvent::XID(XidLogEvent::new(Header::default(), 1)));
+        let rs = queue_ref
+            .write()
+            .expect("queue_ref write 失败")
+            .push(BinlogEvent::XID(XidLogEvent::new(Header::default(), 1)));
         assert!(rs.is_ok());
-        let rs = queue_ref.write().expect("queue_ref write 失败").push(BinlogEvent::XID(XidLogEvent::new(Header::default(), 2)));
+        let rs = queue_ref
+            .write()
+            .expect("queue_ref write 失败")
+            .push(BinlogEvent::XID(XidLogEvent::new(Header::default(), 2)));
         assert!(rs.is_ok());
         assert_eq!(queue_ref.write().expect("queue_ref write 失败").len(), 2);
 

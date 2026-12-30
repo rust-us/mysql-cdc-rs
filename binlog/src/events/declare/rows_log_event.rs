@@ -1,7 +1,7 @@
-use common::err::decode_error::ReError;
 use crate::events::event_header::Header;
 use crate::events::log_context::LogContextRef;
 use crate::events::protocol::table_map_event::TableMapEvent;
+use common::err::decode_error::ReError;
 
 pub trait RowsLogEvent {
     /// 事件名

@@ -1,6 +1,6 @@
+use byteorder::{LittleEndian, ReadBytesExt};
 use std::io;
 use std::io::{Cursor, Read};
-use byteorder::{LittleEndian, ReadBytesExt};
 
 #[derive(Debug)]
 pub struct ErrorPacket {

@@ -170,8 +170,9 @@ fn parse_text_value_by_type(
         SrcColumnType::LongLong => SrcColumnValue::BigInt(parse_string_to_num::<u64>(&ori_value)?),
         SrcColumnType::Float => SrcColumnValue::Float(parse_string_to_num::<f32>(&ori_value)?),
         SrcColumnType::Double => SrcColumnValue::Double(parse_string_to_num::<f64>(&ori_value)?),
-        SrcColumnType::Decimal |
-        SrcColumnType::NewDecimal => SrcColumnValue::Decimal(ori_value.clone()),
+        SrcColumnType::Decimal | SrcColumnType::NewDecimal => {
+            SrcColumnValue::Decimal(ori_value.clone())
+        }
         SrcColumnType::VarString | SrcColumnType::VarChar | SrcColumnType::String => {
             SrcColumnValue::String(ori_value.clone())
         }

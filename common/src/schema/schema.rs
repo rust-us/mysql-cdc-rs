@@ -9,8 +9,8 @@ use num_enum::{IntoPrimitive, TryFromPrimitive};
 use once_cell::sync::OnceCell;
 use regex::Regex;
 
-use crate::err::CResult;
 use crate::err::decode_error::ReError;
+use crate::err::CResult;
 use crate::schema::data_type::{DstColumnType, TableSchema};
 
 pub type CatalogRef = Arc<RwLock<Catalog>>;
@@ -113,16 +113,23 @@ impl Metadata {
 
     pub fn get_schema(&self, catalog: &String, schema: &String) -> CResult<Option<SchemaRef>> {
         if let Some(c) = self.get_catalog(catalog) {
-            let catalog = c.read()
+            let catalog = c
+                .read()
                 .map_err(|_| ReError::OpMetadataErr("get_schema err".into()))?;
             return Ok(catalog.get_schema(schema));
         }
         return Ok(None);
     }
 
-    pub fn get_table(&self, catalog: &String, schema: &String, table: &String) -> CResult<Option<TableRef>> {
+    pub fn get_table(
+        &self,
+        catalog: &String,
+        schema: &String,
+        table: &String,
+    ) -> CResult<Option<TableRef>> {
         if let Some(schema) = self.get_schema(catalog, schema)? {
-            let table = schema.read()
+            let table = schema
+                .read()
                 .map_err(|_| ReError::OpMetadataErr("get_schema err".into()))?
                 .get_table(table);
             return Ok(table);
@@ -131,10 +138,14 @@ impl Metadata {
     }
 
     #[inline]
-    pub fn is_table_exist(&self, catalog: &String, schema: &String, table: &String) -> CResult<bool> {
+    pub fn is_table_exist(
+        &self,
+        catalog: &String,
+        schema: &String,
+        table: &String,
+    ) -> CResult<bool> {
         Ok(self.get_table(catalog, schema, table)?.is_some())
     }
-
 
     pub fn existing_table_names(&self) -> CResult<Vec<TableSchema>> {
         let mut tables = vec![];
@@ -151,30 +162,42 @@ impl Metadata {
     }
 
     pub fn insert_table(&mut self, table: Table) -> CResult<()> {
-        let c = self.catalog.entry(table.catalog_name.clone()).or_insert_with(|| {
-            Arc::new(RwLock::new(Catalog {
-                name: table.catalog_name.clone(),
-                schema: HashMap::new(),
-                // schema_id_map: HashMap::new(),
-            }))
-        });
+        let c = self
+            .catalog
+            .entry(table.catalog_name.clone())
+            .or_insert_with(|| {
+                Arc::new(RwLock::new(Catalog {
+                    name: table.catalog_name.clone(),
+                    schema: HashMap::new(),
+                    // schema_id_map: HashMap::new(),
+                }))
+            });
         let mut catalog = mle!(c.write())?;
-        let s = catalog.schema.entry(table.schema_name.clone()).or_insert_with(|| {
-            Arc::new(RwLock::new(Schema {
-                schema_id: table.schema_id.clone(),
-                name: table.schema_name.clone(),
-                tables: HashMap::new(),
-                // table_id_map: HashMap::new(),
-            }))
-        });
+        let s = catalog
+            .schema
+            .entry(table.schema_name.clone())
+            .or_insert_with(|| {
+                Arc::new(RwLock::new(Schema {
+                    schema_id: table.schema_id.clone(),
+                    name: table.schema_name.clone(),
+                    tables: HashMap::new(),
+                    // table_id_map: HashMap::new(),
+                }))
+            });
         let mut schema = mle!(s.write())?;
-        schema.tables.insert(table.name.clone(), Arc::new(RwLock::new(table)));
+        schema
+            .tables
+            .insert(table.name.clone(), Arc::new(RwLock::new(table)));
         Ok(())
     }
 
-
     /// remove table from metadata
-    pub fn remove_table(&mut self, catalog: &String, schema: &String, table: &String) -> CResult<bool> {
+    pub fn remove_table(
+        &mut self,
+        catalog: &String,
+        schema: &String,
+        table: &String,
+    ) -> CResult<bool> {
         if let Some(c) = self.get_catalog(catalog) {
             let mut catalog = mle!(c.write())?;
             if let Some(s) = catalog.get_schema(schema) {
@@ -202,7 +225,8 @@ impl Metadata {
 
 impl Catalog {
     pub fn add_schema(&mut self, schema: Schema) {
-        self.schema.insert(schema.name.clone(), Arc::new(RwLock::new(schema)));
+        self.schema
+            .insert(schema.name.clone(), Arc::new(RwLock::new(schema)));
     }
 
     pub fn add_table(&mut self, table: Table) -> CResult<()> {
@@ -210,19 +234,23 @@ impl Catalog {
             Some(schema) => {
                 // let tid = table.table_id;
                 let name = table.name.clone();
-                let mut schema = schema
-                    .write()
-                    .map_err(|e| {
-                        ReError::OpMetadataErr(format!("lock schema {} err, {}", name.clone(), e.to_string()))
-                    })?;
-                schema.tables.insert(name.clone(), Arc::new(RwLock::new(table)));
+                let mut schema = schema.write().map_err(|e| {
+                    ReError::OpMetadataErr(format!(
+                        "lock schema {} err, {}",
+                        name.clone(),
+                        e.to_string()
+                    ))
+                })?;
+                schema
+                    .tables
+                    .insert(name.clone(), Arc::new(RwLock::new(table)));
                 // schema.table_id_map.insert(tid, name);
                 Ok(())
             }
-            None => {
-                Err(ReError::OpSchemaNotExistErr(
-                    format!("table's schema not exists {:?}", &table)))
-            }
+            None => Err(ReError::OpSchemaNotExistErr(format!(
+                "table's schema not exists {:?}",
+                &table
+            ))),
         }
     }
 
@@ -261,7 +289,8 @@ impl Catalog {
 
 impl Schema {
     pub fn add_table(&mut self, table: Table) {
-        self.tables.insert(table.name.clone(), Arc::new(RwLock::new(table)));
+        self.tables
+            .insert(table.name.clone(), Arc::new(RwLock::new(table)));
     }
 
     pub fn get_table(&self, table_name: &String) -> Option<TableRef> {
@@ -286,12 +315,18 @@ impl Schema {
 impl Table {
     #[inline]
     pub fn get_column_by_name(&self, column_name: &str) -> Option<ColumnRef> {
-        self.columns.iter().find(|&c| c.name == column_name).map(|c| c.clone())
+        self.columns
+            .iter()
+            .find(|&c| c.name == column_name)
+            .map(|c| c.clone())
     }
 
     #[inline]
     pub fn get_column(&self, column_id: i32) -> Option<ColumnRef> {
-        self.columns.iter().find(|&c| c.column_id == column_id).map(|c| c.clone())
+        self.columns
+            .iter()
+            .find(|&c| c.column_id == column_id)
+            .map(|c| c.clone())
     }
 
     #[inline]
@@ -303,11 +338,15 @@ impl Table {
 /// parse table rows into (Table, schema_name, Vec<distribute_column>, Vec<primary_key_column>)
 pub fn try_parse_table(row: Row) -> Result<(Table, String, Vec<String>, Vec<String>), ReError> {
     if row.len() != 10 {
-        return Err(ReError::OpMetadataErr("Parse Table: TABLES err, fields len not equals 9".into()));
+        return Err(ReError::OpMetadataErr(
+            "Parse Table: TABLES err, fields len not equals 9".into(),
+        ));
     }
     let mut i = 0;
     let schema_id: String = row.get(i).ok_or_else(|| {
-        ReError::OpMetadataErr("Parse Table: TABLES err, field TABLE_SCHEMA_ID can not be null".into())
+        ReError::OpMetadataErr(
+            "Parse Table: TABLES err, field TABLE_SCHEMA_ID can not be null".into(),
+        )
     })?;
     i += 1;
     let table_schema: String = row.get(i).ok_or_else(|| {
@@ -323,91 +362,117 @@ pub fn try_parse_table(row: Row) -> Result<(Table, String, Vec<String>, Vec<Stri
     })?;
     i += 1;
     let physical_table_name: String = row.get(i).ok_or_else(|| {
-        ReError::OpMetadataErr("Parse Table: TABLES err, field PHYSICAL_TABLE_NAME can not be null".into())
+        ReError::OpMetadataErr(
+            "Parse Table: TABLES err, field PHYSICAL_TABLE_NAME can not be null".into(),
+        )
     })?;
     i += 1;
     let distribute_type: String = row.get(i).ok_or_else(|| {
-        ReError::OpMetadataErr("Parse Table: TABLES err, field DISTRIBUTE_TYPE can not be null".into())
+        ReError::OpMetadataErr(
+            "Parse Table: TABLES err, field DISTRIBUTE_TYPE can not be null".into(),
+        )
     })?;
     i += 1;
     let distribute_column: String = row.get(i).ok_or_else(|| {
-        ReError::OpMetadataErr("Parse Table: TABLES err, field DISTRIBUTE_COLUMN can not be null".into())
+        ReError::OpMetadataErr(
+            "Parse Table: TABLES err, field DISTRIBUTE_COLUMN can not be null".into(),
+        )
     })?;
     i += 1;
     let primary_columns: String = row.get(i).ok_or_else(|| {
-        ReError::OpMetadataErr("Parse Table: TABLES err, field PRIMARYKEY_COLUMNS can not be null".into())
+        ReError::OpMetadataErr(
+            "Parse Table: TABLES err, field PRIMARYKEY_COLUMNS can not be null".into(),
+        )
     })?;
     i += 1;
     let current_version: i64 = row.get(i).ok_or_else(|| {
-        ReError::OpMetadataErr("Parse Table: TABLES err, field CURRENT_VERSION can not be null".into())
+        ReError::OpMetadataErr(
+            "Parse Table: TABLES err, field CURRENT_VERSION can not be null".into(),
+        )
     })?;
     i += 1;
     let is_materialized: i8 = row.get(i).ok_or_else(|| {
-        ReError::OpMetadataErr("Parse Table: TABLES err, field IS_MATERIALIZED can not be null".into())
+        ReError::OpMetadataErr(
+            "Parse Table: TABLES err, field IS_MATERIALIZED can not be null".into(),
+        )
     })?;
-    let table_id = i32::from_str_radix(table_id.as_str(), 10)
-        .map_err(|_| {
-            ReError::OpMetadataErr(format!(
-                "Parse Table: TABLES err, field TABLE_ID: {} not illegal", &table_id
-            ))
-        })?;
+    let table_id = i32::from_str_radix(table_id.as_str(), 10).map_err(|_| {
+        ReError::OpMetadataErr(format!(
+            "Parse Table: TABLES err, field TABLE_ID: {} not illegal",
+            &table_id
+        ))
+    })?;
     let distribute_type = DistributeType::try_from(distribute_type)?;
     // distribute_column, primary_columns
-    let distribute_column = distribute_column.split(",").map(|c| String::from(c)).collect();
-    let primary_columns = primary_columns.split(",").map(|c| String::from(c)).collect();
+    let distribute_column = distribute_column
+        .split(",")
+        .map(|c| String::from(c))
+        .collect();
+    let primary_columns = primary_columns
+        .split(",")
+        .map(|c| String::from(c))
+        .collect();
     let catalog_name = "def".into();
-    let (schema_name, parsed_table_name, parsed_table_id) = parse_physical_table_name(physical_table_name.as_str())?;
+    let (schema_name, parsed_table_name, parsed_table_id) =
+        parse_physical_table_name(physical_table_name.as_str())?;
     if !parsed_table_name.eq(&table_name) {
         return Err(ReError::OpMetadataErr(format!(
-            "parse physical_table_name: {} not matched table_name: {}", &physical_table_name, &table_name
+            "parse physical_table_name: {} not matched table_name: {}",
+            &physical_table_name, &table_name
         )));
     }
     if parsed_table_id != table_id {
         return Err(ReError::OpMetadataErr(format!(
-            "parse parsed_table_id: {} not matched table_id: {}", parsed_table_id, table_id
+            "parse parsed_table_id: {} not matched table_id: {}",
+            parsed_table_id, table_id
         )));
     }
-    Ok((Table {
-        table_id,
-        name: table_name,
-        physical_name: physical_table_name,
-        schema_id,
-        columns: vec![],
-        pk_column_idx: vec![],
-        distribute_type,
-        distribution_key_column_idx: vec![],
-        version: current_version,
-        is_materialized: is_materialized == 1,
-        catalog_name,
-        schema_name,
-    }, table_schema, distribute_column, primary_columns))
+    Ok((
+        Table {
+            table_id,
+            name: table_name,
+            physical_name: physical_table_name,
+            schema_id,
+            columns: vec![],
+            pk_column_idx: vec![],
+            distribute_type,
+            distribution_key_column_idx: vec![],
+            version: current_version,
+            is_materialized: is_materialized == 1,
+            catalog_name,
+            schema_name,
+        },
+        table_schema,
+        distribute_column,
+        primary_columns,
+    ))
 }
-
 
 /// parse physical_table_name into schema name, table name, table id
 /// eg: physical_table_name: test##abc##32, schema name: test, table name: abc, table id: 32
 fn parse_physical_table_name(name: &str) -> CResult<(String, String, i32)> {
     let reg = Regex::new(r"^([^#]+)##([^#]+)##(\d+)$").map_err(|_e| {
-        ReError::OpMetadataErr(format!(
-            "parse_physical_table_name failed, input: {}", name
-        ))
+        ReError::OpMetadataErr(format!("parse_physical_table_name failed, input: {}", name))
     })?;
     if let Some(cap) = reg.captures(name) {
         if cap.len() == 4 {
             let (_, [schema, table, id]) = cap.extract();
             let id = i32::from_str_radix(id, 10).map_err(|_| {
                 ReError::OpMetadataErr(format!(
-                    "parse_physical_table_name table_id failed, input: {}", name
+                    "parse_physical_table_name table_id failed, input: {}",
+                    name
                 ))
             })?;
             return Ok((schema.into(), table.into(), id));
         }
         return Err(ReError::OpMetadataErr(format!(
-            "parse_physical_table_name regex group match failed, input: {}", name
+            "parse_physical_table_name regex group match failed, input: {}",
+            name
         )));
     }
     Err(ReError::OpMetadataErr(format!(
-        "parse_physical_table_name regex match failed, input: {}", name
+        "parse_physical_table_name regex match failed, input: {}",
+        name
     )))
 }
 
@@ -442,57 +507,85 @@ impl TryFrom<Row> for Column {
     // 10. IS_PRIMARYKEY
     fn try_from(row: Row) -> Result<Self, Self::Error> {
         if row.len() != 11 {
-            return Err(ReError::OpMetadataErr("Parse Table: Columns err, fields len not equals 11".into()));
+            return Err(ReError::OpMetadataErr(
+                "Parse Table: Columns err, fields len not equals 11".into(),
+            ));
         }
         let _table_schema: String = row.get(0).ok_or_else(|| {
-            ReError::OpMetadataErr("Parse Table: Columns err, field TABLE_SCHEMA can not be null".into())
+            ReError::OpMetadataErr(
+                "Parse Table: Columns err, field TABLE_SCHEMA can not be null".into(),
+            )
         })?;
         let _table_name: String = row.get(1).ok_or_else(|| {
-            ReError::OpMetadataErr("Parse Table: Columns err, field TABLE_NAME can not be null".into())
+            ReError::OpMetadataErr(
+                "Parse Table: Columns err, field TABLE_NAME can not be null".into(),
+            )
         })?;
         let _column_name: String = row.get(2).ok_or_else(|| {
-            ReError::OpMetadataErr("Parse Table: Columns err, field COLUMN_NAME can not be null".into())
+            ReError::OpMetadataErr(
+                "Parse Table: Columns err, field COLUMN_NAME can not be null".into(),
+            )
         })?;
         let physical_column_name: String = row.get(3).ok_or_else(|| {
-            ReError::OpMetadataErr("Parse Table: Columns err, field PHYSICAL_COLUMN_NAME can not be null".into())
+            ReError::OpMetadataErr(
+                "Parse Table: Columns err, field PHYSICAL_COLUMN_NAME can not be null".into(),
+            )
         })?;
         let data_type: i32 = row.get(4).ok_or_else(|| {
-            ReError::OpMetadataErr("Parse Table: Columns err, field DATA_TYPE can not be null".into())
+            ReError::OpMetadataErr(
+                "Parse Table: Columns err, field DATA_TYPE can not be null".into(),
+            )
         })?;
         let ordinal_position: i32 = row.get(5).ok_or_else(|| {
-            ReError::OpMetadataErr("Parse Table: Columns err, field ORDINAL_POSITION can not be null".into())
+            ReError::OpMetadataErr(
+                "Parse Table: Columns err, field ORDINAL_POSITION can not be null".into(),
+            )
         })?;
         let is_null: i8 = row.get(6).ok_or_else(|| {
-            ReError::OpMetadataErr("Parse Table: Columns err, field IS_NULLABLE can not be null".into())
+            ReError::OpMetadataErr(
+                "Parse Table: Columns err, field IS_NULLABLE can not be null".into(),
+            )
         })?;
         let auto_increment: i8 = row.get(7).ok_or_else(|| {
-            ReError::OpMetadataErr("Parse Table: Columns err, field AUTO_INCREMENT can not be null".into())
+            ReError::OpMetadataErr(
+                "Parse Table: Columns err, field AUTO_INCREMENT can not be null".into(),
+            )
         })?;
-        let default_value: Option<String> = row.get(8).expect("metadata parse column, index 8 out of range");
+        let default_value: Option<String> = row
+            .get(8)
+            .expect("metadata parse column, index 8 out of range");
         let raw_data_type: String = row.get(9).ok_or_else(|| {
-            ReError::OpMetadataErr("Parse Table: Columns err, field RAW_DATA_TYPE can not be null".into())
+            ReError::OpMetadataErr(
+                "Parse Table: Columns err, field RAW_DATA_TYPE can not be null".into(),
+            )
         })?;
         let is_primary_key: i8 = row.get(10).ok_or_else(|| {
-            ReError::OpMetadataErr("Parse Table: Columns err, field IS_PRIMARYKEY can not be null".into())
+            ReError::OpMetadataErr(
+                "Parse Table: Columns err, field IS_PRIMARYKEY can not be null".into(),
+            )
         })?;
         // parse fields
         let (column_name, column_id) = match physical_column_name.split_once("##") {
-            Some((column_name, column_id)) => {
-                (String::from(column_name), i32::from_str_radix(column_id, 10).map_err(|_e| {
+            Some((column_name, column_id)) => (
+                String::from(column_name),
+                i32::from_str_radix(column_id, 10).map_err(|_e| {
                     ReError::OpMetadataErr(format!(
-                        "Parse Table: Columns err, field PHYSICAL_COLUMN_NAME: {} not illegal", &physical_column_name
+                        "Parse Table: Columns err, field PHYSICAL_COLUMN_NAME: {} not illegal",
+                        &physical_column_name
                     ))
-                })?)
-            }
+                })?,
+            ),
             None => {
                 return Err(ReError::OpMetadataErr(format!(
-                    "Parse Table: Columns err, field PHYSICAL_COLUMN_NAME: {} not illegal", &physical_column_name
+                    "Parse Table: Columns err, field PHYSICAL_COLUMN_NAME: {} not illegal",
+                    &physical_column_name
                 )));
             }
         };
         let data_type = DstColumnType::try_from(data_type).map_err(|_| {
             ReError::OpMetadataErr(format!(
-                "Parse Table: Columns err, data_type: {} not illegal", data_type
+                "Parse Table: Columns err, data_type: {} not illegal",
+                data_type
             ))
         })?;
         let (precision, scale) = match data_type {
@@ -503,12 +596,8 @@ impl TryFrom<Row> for Column {
             | DstColumnType::FloatArray
             | DstColumnType::StringArray
             | DstColumnType::DoubleArray
-            | DstColumnType::LongArray => {
-                parse_precision_scale(raw_data_type.as_str())?
-            }
-            _ => {
-                (0, 0)
-            }
+            | DstColumnType::LongArray => parse_precision_scale(raw_data_type.as_str())?,
+            _ => (0, 0),
         };
         Ok(Self {
             column_id,
@@ -537,33 +626,30 @@ pub fn mock_init_metadata(m: Metadata) {
 }
 
 pub fn get_metadata() -> &'static Metadata {
-    unsafe {
-        METADATA_INSTANCE.get_or_init(|| {
-            Metadata::default()
-        })
-    }
+    unsafe { METADATA_INSTANCE.get_or_init(|| Metadata::default()) }
 }
 
 pub fn get_metadata_mut() -> &'static mut Metadata {
-    unsafe {
-        METADATA_INSTANCE.get_mut().expect("metadata must init")
-    }
+    unsafe { METADATA_INSTANCE.get_mut().expect("metadata must init") }
 }
 
 fn parse_precision_scale(s: &str) -> CResult<(i32, i32)> {
     #[inline]
     fn _err(s: &str) -> ReError {
-        ReError::OpMetadataErr(format!(
-            "parse_precision_scale error, input: {}", s
-        ))
+        ReError::OpMetadataErr(format!("parse_precision_scale error, input: {}", s))
     }
 
     let reg = Regex::new(r"^([\w<>]+)(\((\d+)(,(\d+))?\))?$").unwrap();
     match reg.captures(s) {
         Some(cap) => {
             let (precision, scale) = if cap.len() == 6 {
-                let data_type = cap.get(1).map(|m| m.as_str())
-                    .expect(format!("parse_precision_scale error, can not get data_type from input {}", s).as_str());
+                let data_type = cap.get(1).map(|m| m.as_str()).expect(
+                    format!(
+                        "parse_precision_scale error, can not get data_type from input {}",
+                        s
+                    )
+                    .as_str(),
+                );
                 let precision = cap.get(3).map(|m| m.as_str()).unwrap_or_else(|| {
                     if data_type.eq_ignore_ascii_case("decimal") {
                         "10"
@@ -576,17 +662,11 @@ fn parse_precision_scale(s: &str) -> CResult<(i32, i32)> {
             } else {
                 return Err(_err(s));
             };
-            let precision = i32::from_str_radix(
-                precision, 10,
-            ).map_err(|_| _err(s))?;
-            let scale = i32::from_str_radix(
-                scale, 10,
-            ).map_err(|_| _err(s))?;
+            let precision = i32::from_str_radix(precision, 10).map_err(|_| _err(s))?;
+            let scale = i32::from_str_radix(scale, 10).map_err(|_| _err(s))?;
             Ok((precision, scale))
         }
-        None => {
-            Err(_err(s))
-        }
+        None => Err(_err(s)),
     }
 }
 
@@ -597,7 +677,8 @@ fn convert_distribute_type(s: &str) -> Result<DistributeType, ReError> {
         Ok(DistributeType::BROADCAST)
     } else {
         Err(ReError::OpMetadataErr(format!(
-            "illegal DistributeType: {}", &s
+            "illegal DistributeType: {}",
+            &s
         )))
     }
 }
@@ -620,11 +701,8 @@ impl TryFrom<&str> for DistributeType {
     }
 }
 
-
 pub fn op_default_catalog() -> &'static String {
-    OP_DEFAULT_CATALOG_NAME.get_or_init(|| {
-        String::from("def")
-    })
+    OP_DEFAULT_CATALOG_NAME.get_or_init(|| String::from("def"))
 }
 
 #[cfg(test)]

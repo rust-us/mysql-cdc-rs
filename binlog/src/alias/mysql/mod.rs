@@ -1,2 +1,2 @@
-pub mod gtid;
 pub mod events;
+pub mod gtid;

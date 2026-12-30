@@ -1,5 +1,5 @@
-pub mod schema;
 pub mod data_type;
+pub mod schema;
 
 #[cfg(feature = "mock_api")]
 mod mock;

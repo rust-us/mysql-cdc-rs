@@ -1,18 +1,18 @@
 #![feature(allocator_api)]
 #![feature(hasher_prefixfree_extras)]
 
+pub mod binlog;
 pub mod config;
-pub mod parse;
-pub mod log;
+mod decimal_util;
 pub mod err;
+pub mod file_util;
+pub mod log;
+pub mod memory_ext;
+pub mod model;
+pub mod parse;
+pub mod pretty_util;
 pub mod schema;
 pub mod server;
-pub mod model;
 pub mod structure;
-pub mod memory_ext;
-mod decimal_util;
-pub mod binlog;
-pub mod file_util;
-pub mod pretty_util;
-pub mod uuid;
 pub mod time_util;
+pub mod uuid;

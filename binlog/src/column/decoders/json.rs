@@ -1,10 +1,10 @@
-use std::io::{Cursor, Read};
-use byteorder::{LittleEndian, ReadBytesExt};
-use common::err::decode_error::ReError;
-use common::binlog::column::column_type::SrcColumnType;
 use crate::column::column_metadata::ColumnMetadata;
 use crate::column::column_value_unified::ColumnValue;
 use crate::column::type_decoder::TypeDecoder;
+use byteorder::{LittleEndian, ReadBytesExt};
+use common::binlog::column::column_type::SrcColumnType;
+use common::err::decode_error::ReError;
+use std::io::{Cursor, Read};
 
 /// Enhanced JSON decoder with structured data access
 pub struct JsonDecoder;
@@ -29,10 +29,10 @@ impl JsonDecoder {
         // - Various data type encodings
 
         let mut cursor = Cursor::new(data);
-        
+
         // Read the type marker (first byte)
         let type_marker = cursor.read_u8()?;
-        
+
         match type_marker {
             0x00 => Ok(serde_json::Value::Null),
             0x01 => {
@@ -89,9 +89,13 @@ impl JsonDecoder {
             }
             _ => {
                 // Fallback: try to parse as UTF-8 string
-                let string_data = String::from_utf8(data.to_vec())
-                    .map_err(|e| ReError::String(format!("Unknown JSON type marker {} and invalid UTF-8: {}", type_marker, e)))?;
-                
+                let string_data = String::from_utf8(data.to_vec()).map_err(|e| {
+                    ReError::String(format!(
+                        "Unknown JSON type marker {} and invalid UTF-8: {}",
+                        type_marker, e
+                    ))
+                })?;
+
                 serde_json::from_str(&string_data)
                     .map_err(|e| ReError::String(format!("Failed to parse JSON string: {}", e)))
             }
@@ -101,7 +105,7 @@ impl JsonDecoder {
     fn read_variable_length(&self, cursor: &mut Cursor<&[u8]>) -> Result<usize, ReError> {
         // Read variable-length integer (simplified implementation)
         let first_byte = cursor.read_u8()?;
-        
+
         if first_byte < 0x80 {
             Ok(first_byte as usize)
         } else if first_byte < 0xC0 {
@@ -121,9 +125,9 @@ impl JsonDecoder {
     fn parse_json_object(&self, cursor: &mut Cursor<&[u8]>) -> Result<serde_json::Value, ReError> {
         let element_count = self.read_variable_length(cursor)?;
         let _size = self.read_variable_length(cursor)?;
-        
+
         let mut object = serde_json::Map::new();
-        
+
         for _ in 0..element_count {
             // Read key length and key
             let key_length = self.read_variable_length(cursor)?;
@@ -131,7 +135,7 @@ impl JsonDecoder {
             cursor.read_exact(&mut key_data)?;
             let key = String::from_utf8(key_data)
                 .map_err(|e| ReError::String(format!("Invalid UTF-8 in JSON key: {}", e)))?;
-            
+
             // Read value type and value
             let value_type = cursor.read_u8()?;
             let value = match value_type {
@@ -142,28 +146,32 @@ impl JsonDecoder {
                     let value_length = self.read_variable_length(cursor)?;
                     let mut value_data = vec![0u8; value_length];
                     cursor.read_exact(&mut value_data)?;
-                    let string_value = String::from_utf8(value_data)
-                        .map_err(|e| ReError::String(format!("Invalid UTF-8 in JSON value: {}", e)))?;
+                    let string_value = String::from_utf8(value_data).map_err(|e| {
+                        ReError::String(format!("Invalid UTF-8 in JSON value: {}", e))
+                    })?;
                     serde_json::Value::String(string_value)
                 }
                 _ => {
                     // For other types, recursively parse
-                    return Err(ReError::String(format!("Unsupported JSON value type: {}", value_type)));
+                    return Err(ReError::String(format!(
+                        "Unsupported JSON value type: {}",
+                        value_type
+                    )));
                 }
             };
-            
+
             object.insert(key, value);
         }
-        
+
         Ok(serde_json::Value::Object(object))
     }
 
     fn parse_json_array(&self, cursor: &mut Cursor<&[u8]>) -> Result<serde_json::Value, ReError> {
         let element_count = self.read_variable_length(cursor)?;
         let _size = self.read_variable_length(cursor)?;
-        
+
         let mut array = Vec::new();
-        
+
         for _ in 0..element_count {
             let value_type = cursor.read_u8()?;
             let value = match value_type {
@@ -174,28 +182,36 @@ impl JsonDecoder {
                     let value_length = self.read_variable_length(cursor)?;
                     let mut value_data = vec![0u8; value_length];
                     cursor.read_exact(&mut value_data)?;
-                    let string_value = String::from_utf8(value_data)
-                        .map_err(|e| ReError::String(format!("Invalid UTF-8 in JSON array value: {}", e)))?;
+                    let string_value = String::from_utf8(value_data).map_err(|e| {
+                        ReError::String(format!("Invalid UTF-8 in JSON array value: {}", e))
+                    })?;
                     serde_json::Value::String(string_value)
                 }
                 _ => {
-                    return Err(ReError::String(format!("Unsupported JSON array value type: {}", value_type)));
+                    return Err(ReError::String(format!(
+                        "Unsupported JSON array value type: {}",
+                        value_type
+                    )));
                 }
             };
-            
+
             array.push(value);
         }
-        
+
         Ok(serde_json::Value::Array(array))
     }
 }
 
 impl TypeDecoder for JsonDecoder {
-    fn decode(&self, cursor: &mut Cursor<&[u8]>, metadata: &ColumnMetadata) -> Result<ColumnValue, ReError> {
+    fn decode(
+        &self,
+        cursor: &mut Cursor<&[u8]>,
+        metadata: &ColumnMetadata,
+    ) -> Result<ColumnValue, ReError> {
         let length = cursor.read_uint::<LittleEndian>(metadata.metadata as usize)? as usize;
         let mut vec = vec![0; length];
         cursor.read_exact(&mut vec)?;
-        
+
         // Try to parse as MySQL binary JSON format first
         match self.parse_mysql_json_binary(&vec) {
             Ok(json_value) => Ok(ColumnValue::Json(json_value)),
@@ -203,10 +219,10 @@ impl TypeDecoder for JsonDecoder {
                 // Fallback: try to parse as UTF-8 JSON string
                 let json_str = String::from_utf8(vec)
                     .map_err(|e| ReError::String(format!("Invalid UTF-8 in JSON: {}", e)))?;
-                
+
                 let json_value: serde_json::Value = serde_json::from_str(&json_str)
                     .map_err(|e| ReError::String(format!("Invalid JSON: {}", e)))?;
-                
+
                 Ok(ColumnValue::Json(json_value))
             }
         }
@@ -226,10 +242,13 @@ pub struct JsonUtils;
 
 impl JsonUtils {
     /// Extract a value from JSON by path (e.g., "user.name" or "items[0].id")
-    pub fn extract_by_path<'a>(json: &'a serde_json::Value, path: &str) -> Option<&'a serde_json::Value> {
+    pub fn extract_by_path<'a>(
+        json: &'a serde_json::Value,
+        path: &str,
+    ) -> Option<&'a serde_json::Value> {
         let parts: Vec<&str> = path.split('.').collect();
         let mut current = json;
-        
+
         for part in parts {
             if let Some(array_access) = Self::parse_array_access(part) {
                 let (key, index) = array_access;
@@ -239,7 +258,7 @@ impl JsonUtils {
                 current = current.get(part)?;
             }
         }
-        
+
         Some(current)
     }
 
@@ -311,7 +330,8 @@ mod tests {
 
     #[test]
     fn test_json_utils_extract_by_path() {
-        let json: serde_json::Value = serde_json::from_str(r#"
+        let json: serde_json::Value = serde_json::from_str(
+            r#"
         {
             "user": {
                 "name": "John",
@@ -322,7 +342,9 @@ mod tests {
                 {"id": 2, "name": "item2"}
             ]
         }
-        "#).unwrap();
+        "#,
+        )
+        .unwrap();
 
         assert_eq!(
             JsonUtils::extract_by_path(&json, "user.name"),

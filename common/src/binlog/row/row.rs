@@ -1,7 +1,7 @@
-use std::fmt;
-use std::sync::Arc;
 use crate::binlog::column::column::SrcColumn;
 use crate::binlog::column::column_value::SrcColumnValue;
+use std::fmt;
+use std::sync::Arc;
 
 #[derive(Clone, PartialEq)]
 pub struct Row {
@@ -28,15 +28,11 @@ impl fmt::Debug for Row {
 }
 
 impl Row {
-
     /// Creates `Row` from values and columns.
     pub fn new_row(values: Vec<Option<SrcColumnValue>>, columns: Arc<[SrcColumn]>) -> Self {
         assert_eq!(values.len(), columns.len());
 
-        Row {
-            values,
-            columns,
-        }
+        Row { values, columns }
     }
 
     /// Returns length of a row.

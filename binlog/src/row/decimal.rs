@@ -1,6 +1,6 @@
 use byteorder::{BigEndian, ReadBytesExt};
-use std::io::{Cursor, Read};
 use common::err::decode_error::ReError;
+use std::io::{Cursor, Read};
 
 /// See <a href="https://dev.mysql.com/doc/internals/en/date-and-time-data-type-representation.html">Docs</a>
 
@@ -8,8 +8,15 @@ const DIGITS_PER_INT: u8 = 9;
 const COMPRESSED_BYTES: [u8; 10] = [0, 1, 1, 2, 2, 3, 3, 4, 4, 4];
 
 pub fn parse_decimal(cursor: &mut Cursor<&[u8]>, metadata: u16) -> Result<String, ReError> {
-    let (length, _precision, scale, compressed_integral, compressed_fractional, uncompressed_integral, uncompressed_fractional) =
-                            decimal_fractional(metadata);
+    let (
+        length,
+        _precision,
+        scale,
+        compressed_integral,
+        compressed_fractional,
+        uncompressed_integral,
+        uncompressed_fractional,
+    ) = decimal_fractional(metadata);
 
     // Format
     // [1-3 bytes]  [4 bytes]      [4 bytes]        [4 bytes]      [4 bytes]      [1-3 bytes]
@@ -102,10 +109,18 @@ pub fn decimal_fractional(metadata: u16) -> (u8, u8, u8, u8, u8, u8, u8) {
         + (uncompressed_fractional << 2)
         + COMPRESSED_BYTES[compressed_fractional as usize];
 
-    (length, precision, scale, compressed_integral, compressed_fractional, uncompressed_integral, uncompressed_fractional)
+    (
+        length,
+        precision,
+        scale,
+        compressed_integral,
+        compressed_fractional,
+        uncompressed_integral,
+        uncompressed_fractional,
+    )
 }
 
-pub fn get_meta(precision: u16, scale:u8) -> u16 {
+pub fn get_meta(precision: u16, scale: u8) -> u16 {
     let mut meta: u16 = precision << 8;
     meta += scale as u16;
 
@@ -122,10 +137,7 @@ pub fn get_scale(meta: u16) -> (u8, u8) {
 
 #[cfg(test)]
 mod tests {
-    
-    
-    
-    
+
     use crate::row::decimal::{get_meta, get_scale};
 
     // #[test]

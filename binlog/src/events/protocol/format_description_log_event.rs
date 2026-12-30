@@ -1,22 +1,24 @@
-use std::collections::HashMap;
-use std::io::{Cursor, Read};
+use crate::events::event_header::Header;
 use byteorder::{LittleEndian, ReadBytesExt};
 use lazy_static::lazy_static;
-use crate::events::event_header::Header;
+use std::collections::HashMap;
+use std::io::{Cursor, Read};
 
 use crate::b_type::LogEventType::*;
 use crate::b_type::{LogEventType, C_ENUM_END_EVENT};
-use crate::events::checksum_type::{ChecksumType, BINLOG_CHECKSUM_ALG_DESC_LEN, ST_COMMON_PAYLOAD_CHECKSUM_LEN};
-use crate::events::declare::log_event::*;
-use crate::utils::extract_string;
-use serde::Serialize;
-use tracing::error;
-use common::err::decode_error::ReError;
 use crate::decoder::table_cache_manager::TableCacheManager;
+use crate::events::checksum_type::{
+    ChecksumType, BINLOG_CHECKSUM_ALG_DESC_LEN, ST_COMMON_PAYLOAD_CHECKSUM_LEN,
+};
+use crate::events::declare::log_event::*;
 use crate::events::event_raw::HeaderRef;
 use crate::events::log_context::LogContextRef;
 use crate::events::protocol::table_map_event::TableMapEvent;
 use crate::events::protocol::v4::start_v3_event::*;
+use crate::utils::extract_string;
+use common::err::decode_error::ReError;
+use serde::Serialize;
+use tracing::error;
 
 /// The number of types we handle in Format_description_log_event
 /// (UNKNOWN_EVENT is not to be handled, it does not exist in binlogs, it
@@ -24,8 +26,7 @@ use crate::events::protocol::v4::start_v3_event::*;
 pub const LOG_EVENT_TYPES: usize = (C_ENUM_END_EVENT - 1) as usize;
 
 /// 除了checksum_alg、checksum 之外的 payload 大小： (2 + 50 + 4)
-pub const ST_COMMON_PAYLOAD_WITHOUT_CHECKSUM_LEN: u8 =
-    ST_SERVER_VER_OFFSET + ST_SERVER_VER_LEN + 4;
+pub const ST_COMMON_PAYLOAD_WITHOUT_CHECKSUM_LEN: u8 = ST_SERVER_VER_OFFSET + ST_SERVER_VER_LEN + 4;
 pub const ST_COMMON_HEADER_LEN_OFFSET: u8 = ST_COMMON_PAYLOAD_WITHOUT_CHECKSUM_LEN;
 // pub const ST_COMMON_HEADER_LEN_OFFSET: isize =  (ST_SERVER_VER_OFFSET + ST_SERVER_VER_LEN + 4);
 
@@ -76,7 +77,7 @@ pub const START_ENCRYPTION_HEADER_LEN: u8 = 0;
 pub const POST_HEADER_LENGTH: u8 = 11;
 
 lazy_static! {
-    static ref CHECK_SUM_VERSION:Vec<u8> = vec![5, 6, 1];
+    static ref CHECK_SUM_VERSION: Vec<u8> = vec![5, 6, 1];
     static ref CHECK_SUM_VERSION_PRODUCT: u64 = version_product(CHECK_SUM_VERSION.clone());
 }
 
@@ -187,7 +188,7 @@ impl FormatDescriptionEvent {
     ///
     /// # Examples
     /// Get the post header length for a specific event type
-    /// 
+    ///
     /// # Example
     /// ```ignore
     /// let query_post_header_len = format_desc.get_post_header_len(event_type as usize);
@@ -367,7 +368,6 @@ impl LogEvent for FormatDescriptionEvent {
         self.header.get_event_length() as i32
     }
 
-
     /// ```text
     /// format_desc event格式   [startPos : Len]
     /// +=====================================+
@@ -443,11 +443,12 @@ impl LogEvent for FormatDescriptionEvent {
         let split_server_version = server_version_split_with_dot(server_version.clone());
         if version_product(split_server_version) >= *CHECK_SUM_VERSION_PRODUCT {
             let current_pos = cursor.position();
-            cursor.set_position((header.clone().borrow_mut().get_event_length()
-                - LOG_EVENT_HEADER_LEN as u32
-                - BINLOG_CHECKSUM_ALG_DESC_LEN as u32
-                - ST_COMMON_PAYLOAD_CHECKSUM_LEN as u32)
-                as u64);
+            cursor.set_position(
+                (header.clone().borrow_mut().get_event_length()
+                    - LOG_EVENT_HEADER_LEN as u32
+                    - BINLOG_CHECKSUM_ALG_DESC_LEN as u32
+                    - ST_COMMON_PAYLOAD_CHECKSUM_LEN as u32) as u64,
+            );
 
             let checksum_alg = cursor.read_u8()?;
             checksum_type = ChecksumType::from_code(checksum_alg).unwrap();
@@ -459,19 +460,17 @@ impl LogEvent for FormatDescriptionEvent {
 
         let header_new: Header = Header::copy_and_get(header, crc, HashMap::new());
 
-        Ok(
-            FormatDescriptionEvent {
-                header: header_new,
-                binlog_version,
-                server_version,
-                checksum_type,
-                create_timestamp,
-                common_header_len,
-                post_header_len,
-                number_of_event_types,
-                declare,
-            },
-        )
+        Ok(FormatDescriptionEvent {
+            header: header_new,
+            binlog_version,
+            server_version,
+            checksum_type,
+            create_timestamp,
+            common_header_len,
+            post_header_len,
+            number_of_event_types,
+            declare,
+        })
     }
 }
 
@@ -511,28 +510,53 @@ fn server_version_split_with_dot(server_version: String) -> Vec<u8> {
 
 /// 计算当前 version 的值
 fn version_product(version_split: Vec<u8>) -> u64 {
-    ((version_split[0] as u16 * 256u16 + version_split[1] as u16) as u64 * 256u64 + version_split[2] as u64) as u64
+    ((version_split[0] as u16 * 256u16 + version_split[1] as u16) as u64 * 256u64
+        + version_split[2] as u64) as u64
 }
 
 #[cfg(test)]
 mod test {
     use crate::events::log_context::{ILogContext, LogContext};
     use crate::events::log_position::LogFilePosition;
-    use crate::events::protocol::format_description_log_event::{server_version_split_with_dot};
+    use crate::events::protocol::format_description_log_event::server_version_split_with_dot;
 
     #[test]
     fn test_server_version_split_with_dot() {
-        let mut _context:LogContext = LogContext::new(LogFilePosition::new("AA"));
+        let mut _context: LogContext = LogContext::new(LogFilePosition::new("AA"));
         _context.update_position_offset(66);
 
-        assert_eq!(server_version_split_with_dot("192.168.9".to_string()), vec![192,168,9]);
-        assert_eq!(server_version_split_with_dot("19-a.16B.9".to_string()), vec![19,16,9]);
-        assert_eq!(server_version_split_with_dot("19.16.9a".to_string()), vec![19,16,9]);
+        assert_eq!(
+            server_version_split_with_dot("192.168.9".to_string()),
+            vec![192, 168, 9]
+        );
+        assert_eq!(
+            server_version_split_with_dot("19-a.16B.9".to_string()),
+            vec![19, 16, 9]
+        );
+        assert_eq!(
+            server_version_split_with_dot("19.16.9a".to_string()),
+            vec![19, 16, 9]
+        );
 
-        assert_eq!(server_version_split_with_dot("19-a.16B.c9".to_string()), vec![0,0,0]);
-        assert_eq!(server_version_split_with_dot("a19.16.c9".to_string()), vec![0,0,0]);
-        assert_eq!(server_version_split_with_dot("a19.16.9".to_string()), vec![0,16,9]);
-        assert_eq!(server_version_split_with_dot("19.a16.9".to_string()), vec![0,0,9]);
-        assert_eq!(server_version_split_with_dot("19.16.a9".to_string()), vec![0,0,0]);
+        assert_eq!(
+            server_version_split_with_dot("19-a.16B.c9".to_string()),
+            vec![0, 0, 0]
+        );
+        assert_eq!(
+            server_version_split_with_dot("a19.16.c9".to_string()),
+            vec![0, 0, 0]
+        );
+        assert_eq!(
+            server_version_split_with_dot("a19.16.9".to_string()),
+            vec![0, 16, 9]
+        );
+        assert_eq!(
+            server_version_split_with_dot("19.a16.9".to_string()),
+            vec![0, 0, 9]
+        );
+        assert_eq!(
+            server_version_split_with_dot("19.16.a9".to_string()),
+            vec![0, 0, 0]
+        );
     }
 }

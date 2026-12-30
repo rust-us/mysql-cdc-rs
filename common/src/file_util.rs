@@ -14,10 +14,7 @@ pub fn read_file_bytes(path: &str, start: u64, len: usize) -> CResult<Vec<u8>> {
 
 /// 更新文件某段字节块.
 pub fn update_file_bytes(path: &str, start: u64, data: &[u8]) -> CResult<()> {
-    let mut f = OpenOptions::new()
-        .write(true)
-        .append(false)
-        .open(path)?;
+    let mut f = OpenOptions::new().write(true).append(false).open(path)?;
     f.seek(SeekFrom::Start(start))?;
     f.write_all(data)?;
     Ok(f.flush()?)

@@ -1,9 +1,9 @@
-use std::cell::RefCell;
-use std::sync::Arc;
-use serde::Serialize;
+use crate::binlog::starting_strategy::StartingStrategy;
 use binlog::alias::mysql::gtid::gtid_set::GtidSet;
 use common::binlog::FIRST_EVENT_POSITION;
-use crate::binlog::starting_strategy::StartingStrategy;
+use serde::Serialize;
+use std::cell::RefCell;
+use std::sync::Arc;
 
 pub type BinlogOptionsRef = Arc<RefCell<BinlogOptions>>;
 

@@ -1,5 +1,5 @@
-use num_enum::{IntoPrimitive, TryFromPrimitive};
 use crate::web_error::WebError;
+use num_enum::{IntoPrimitive, TryFromPrimitive};
 
 #[derive(TryFromPrimitive, IntoPrimitive, Debug, Copy, Clone)]
 #[repr(i16)]
@@ -18,18 +18,10 @@ impl TryFrom<String> for ActionType {
 
     fn try_from(value: String) -> Result<Self, Self::Error> {
         match value.as_str() {
-            "CONNECTION" => {
-                Ok(Self::CONNECTION)
-            },
-            "StartBinlog" => {
-                Ok(Self::StartBinlog)
-            },
-            "IGNORE" => {
-                Ok(Self::IGNORE)
-            },
-            _ => {
-                Ok(Self::Unknown)
-            }
+            "CONNECTION" => Ok(Self::CONNECTION),
+            "StartBinlog" => Ok(Self::StartBinlog),
+            "IGNORE" => Ok(Self::IGNORE),
+            _ => Ok(Self::Unknown),
         }
     }
 }

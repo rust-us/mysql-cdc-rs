@@ -10,7 +10,7 @@ static INIT: Once = Once::new();
 
 #[derive(Debug, Clone, Default)]
 pub struct TracingFactory {
-    options: TracingFactoryOptions
+    options: TracingFactoryOptions,
 }
 
 #[derive(Debug, Clone)]
@@ -44,16 +44,12 @@ impl TracingFactory {
 
                 path
             }
-            Some(dir) => {dir.clone()}
+            Some(dir) => dir.clone(),
         };
 
-        let level  = match opts.level {
-            None => {
-                Level::INFO
-            }
-            Some(l) => {
-                l
-            }
+        let level = match opts.level {
+            None => Level::INFO,
+            Some(l) => l,
         };
 
         INIT.call_once(|| {
@@ -83,10 +79,11 @@ impl TracingFactory {
                         // .with_writer(non_blocking)
                         // sets this to be the default, global collector for this application.
                         .try_init();
-                },
+                }
                 OutputType::LOG => {
                     // debug 模式下，std 与 log 同时输出。 否则只输出 file
-                    let file_appender = rolling::daily(format!("{}/binlog", dir.as_str()), "file.log");
+                    let file_appender =
+                        rolling::daily(format!("{}/binlog", dir.as_str()), "file.log");
 
                     let merge = file_appender.and(io::stdout);
 
@@ -127,11 +124,7 @@ impl TracingFactoryOptions {
     }
 
     pub fn new(debug: bool, output_type: OutputType, log_dir: Option<String>) -> Self {
-        let level = if debug {
-            Level::DEBUG
-        } else {
-            Level::INFO
-        };
+        let level = if debug { Level::DEBUG } else { Level::INFO };
 
         TracingFactoryOptions {
             output_type,
@@ -142,16 +135,16 @@ impl TracingFactoryOptions {
 
     pub fn get_log_dir(&self) -> &str {
         match self.log_dir.as_ref() {
-            None => {""}
-            Some(dir) => {dir.as_str()}
+            None => "",
+            Some(dir) => dir.as_str(),
         }
     }
 }
 
 #[cfg(test)]
 mod test {
-    use tracing::{debug, error, info, warn};
     use crate::log::tracing_factory::TracingFactory;
+    use tracing::{debug, error, info, warn};
 
     #[test]
     fn test() {
@@ -163,5 +156,4 @@ mod test {
         warn!("TracingFactory test: {:?}", "test");
         error!("TracingFactory test: {:?}", "test");
     }
-
 }

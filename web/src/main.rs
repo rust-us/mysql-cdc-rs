@@ -1,18 +1,18 @@
 #![allow(dead_code)]
 
 mod api;
-mod config;
 mod client;
-mod wss;
+mod config;
 mod web_error;
+mod wss;
 
-use actix_web::{web, App, HttpServer, Error, HttpResponse, middleware, HttpRequest};
 use actix_files::Files;
+use actix_web::{middleware, web, App, Error, HttpRequest, HttpResponse, HttpServer};
 use actix_web_actors::ws::WsResponseBuilder;
 use common::time_util::now_str;
 use common::uuid::uuid_timestamp;
 
-use crate::api::default::{data, index, favicon, get_static_dir};
+use crate::api::default::{data, favicon, get_static_dir, index};
 use crate::config::constant::CFG;
 use crate::wss::server::{MyWebSocket, WsContext};
 use crate::wss::session_manager::SessionManager;
@@ -33,9 +33,7 @@ async fn index_echo_ws(req: HttpRequest, stream: web::Payload) -> Result<HttpRes
 
             Ok(resp)
         }
-        Err(err) => {
-            Err(err)
-        }
+        Err(err) => Err(err),
     }
 }
 
@@ -47,13 +45,19 @@ async fn main() -> std::io::Result<()> {
     let host = CFG.get("ADDRESS").unwrap();
     let port = CFG.get("PORT").unwrap();
 
-    log::info!("{}", format!("starting HTTP server at http://{}:{}", &host, &port));
+    log::info!(
+        "{}",
+        format!("starting HTTP server at http://{}:{}", &host, &port)
+    );
 
     HttpServer::new(move || {
         App::new()
             // 将"/static"前缀映射到"./static"目录
             // 作为服务（service）被添加到应用中，而不是通过 .wrap() 方法。这是因为 Files 是一个完整的服务，它处理以 /static 开头的所有请求，并将它们映射到文件系统的 ./static 目录中
-            .service(Files::new("/static", format!("{}/static", get_static_dir())))
+            .service(Files::new(
+                "/static",
+                format!("{}/static", get_static_dir()),
+            ))
             // .route("/", HttpMethod::Get, |_| HttpResponse::Ok().body("Hello, Rust Web!"))
             .service(index)
             .service(data)
@@ -63,15 +67,19 @@ async fn main() -> std::io::Result<()> {
             // enable logger
             .wrap(middleware::Logger::default())
     })
-        .workers(2)
-        .bind(format!("{}:{}", host, port))?
-        .run()
-        .await
+    .workers(2)
+    .bind(format!("{}:{}", host, port))?
+    .run()
+    .await
 }
 
-fn get_session_id(req: &HttpRequest, default:String) -> String {
+fn get_session_id(req: &HttpRequest, default: String) -> String {
     // 从HTTP头中获取sessionId
-    let mut session_id = req.headers().get("X-Session-Id").and_then(|h| h.to_str().ok()).unwrap_or_default();
+    let mut session_id = req
+        .headers()
+        .get("X-Session-Id")
+        .and_then(|h| h.to_str().ok())
+        .unwrap_or_default();
 
     if session_id.is_empty() {
         session_id = default.as_str();

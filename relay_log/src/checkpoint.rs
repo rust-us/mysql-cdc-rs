@@ -12,8 +12,8 @@ use serde::{Deserialize, Serialize};
 use tracing::{info, warn};
 
 use binlog::events::log_position::LogFilePosition;
-use common::err::CResult;
 use common::err::decode_error::ReError;
+use common::err::CResult;
 
 /// 位点文件名。
 pub const CHECKPOINT_FILE_NAME: &str = "checkpoint.json";
@@ -124,7 +124,10 @@ impl CheckpointManager {
         match serde_json::from_str::<Checkpoint>(&content) {
             Ok(checkpoint) => Ok(Some(checkpoint)),
             Err(e) => {
-                warn!("checkpoint file {:?} parse err, ignore it: {:?}", self.path, e);
+                warn!(
+                    "checkpoint file {:?} parse err, ignore it: {:?}",
+                    self.path, e
+                );
                 Ok(None)
             }
         }

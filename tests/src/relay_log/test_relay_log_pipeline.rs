@@ -59,40 +59,69 @@ fn test_pipeline_end_to_end() -> CResult<()> {
     let events = test_relay_log::get_table_map_event_write_rows_log_event();
     let row_events: Vec<_> = events.into_iter().filter(|e| e.is_row_event()).collect();
     info!("row events: {}", row_events.len());
-    assert!(!row_events.is_empty(), "sample binlog should contain row events");
+    assert!(
+        !row_events.is_empty(),
+        "sample binlog should contain row events"
+    );
 
     let mut last_position = 0u64;
     for (i, event) in row_events.into_iter().enumerate() {
         last_position = 100 * (i as u64 + 1);
-        pipeline.push(event, BinlogPosition::new("mysql-bin.000001", last_position))?;
+        pipeline.push(
+            event,
+            BinlogPosition::new("mysql-bin.000001", last_position),
+        )?;
     }
     pipeline.flush()?;
 
     // 统计校验
     let stats = pipeline.stats();
     info!("pipeline stats: {:?}", stats);
-    assert!(stats.get_persisted() > 0, "should persist at least one relay log");
+    assert!(
+        stats.get_persisted() > 0,
+        "should persist at least one relay log"
+    );
     assert_eq!(0, stats.get_sink_errors(), "sink should not fail");
-    assert_eq!(stats.get_received(), stats.get_persisted() + stats.get_skipped());
-    assert!(stats.get_checkpoints_written() > 0, "should write checkpoint");
+    assert_eq!(
+        stats.get_received(),
+        stats.get_persisted() + stats.get_skipped()
+    );
+    assert!(
+        stats.get_checkpoints_written() > 0,
+        "should write checkpoint"
+    );
 
     // 下游有输出且为 JSON Lines
     let content = std::fs::read_to_string(&sink_path)?;
     assert!(!content.is_empty(), "sink file should not be empty");
-    assert!(content.contains("\"index\""), "sink record should carry index");
-    assert!(content.contains("\"relay_command\""), "sink record should carry relay log body");
+    assert!(
+        content.contains("\"index\""),
+        "sink record should carry index"
+    );
+    assert!(
+        content.contains("\"relay_command\""),
+        "sink record should carry relay log body"
+    );
 
     // 本地落盘产生了 segment 文件
     let segments = find_segment_files(&temp_dir);
     info!("segments: {:?}", segments);
-    assert!(!segments.is_empty(), "should create relay log segment files");
+    assert!(
+        !segments.is_empty(),
+        "should create relay log segment files"
+    );
 
     // 位点已持久化，且与最后处理的事件位点一致
-    let checkpoint = checkpoint_manager.load()?.expect("checkpoint should be saved");
+    let checkpoint = checkpoint_manager
+        .load()?
+        .expect("checkpoint should be saved");
     info!("checkpoint: {:?}", checkpoint);
     assert_eq!("mysql-bin.000001", checkpoint.file_name());
     assert_eq!(last_position, checkpoint.position());
-    assert_eq!(last_position, pipeline.checkpointed_position().unwrap().position());
+    assert_eq!(
+        last_position,
+        pipeline.checkpointed_position().unwrap().position()
+    );
 
     let _ = std::fs::remove_dir_all(&temp_dir);
     Ok(())

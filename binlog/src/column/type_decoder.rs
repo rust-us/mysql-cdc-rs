@@ -1,25 +1,29 @@
-use std::io::Cursor;
-use common::err::decode_error::ReError;
 use crate::column::column_metadata::ColumnMetadata;
 use crate::column::column_value_unified::ColumnValue;
+use common::err::decode_error::ReError;
+use std::io::Cursor;
 
 /// Trait for decoding specific MySQL column types
 pub trait TypeDecoder: Send + Sync {
     /// Decode binary data into a ColumnValue
-    fn decode(&self, cursor: &mut Cursor<&[u8]>, metadata: &ColumnMetadata) -> Result<ColumnValue, ReError>;
-    
+    fn decode(
+        &self,
+        cursor: &mut Cursor<&[u8]>,
+        metadata: &ColumnMetadata,
+    ) -> Result<ColumnValue, ReError>;
+
     /// Get the MySQL column type this decoder handles
     fn column_type(&self) -> u8;
-    
+
     /// Get a human-readable name for this decoder
     fn type_name(&self) -> &'static str;
-    
+
     /// Validate that the data length is appropriate for this type
     fn validate_length(&self, _data: &[u8], _metadata: &ColumnMetadata) -> Result<(), ReError> {
         // Default implementation - no validation
         Ok(())
     }
-    
+
     /// Get the expected size in bytes for this type (if fixed size)
     fn expected_size(&self, _metadata: &ColumnMetadata) -> Option<usize> {
         None
@@ -77,24 +81,38 @@ impl TypeDecoderRegistry {
     }
 
     /// Register a type decoder with a given priority (higher priority = preferred)
-    pub fn register_decoder(&mut self, decoder: std::sync::Arc<dyn TypeDecoder>, priority: i32, name: String) -> Result<(), ReError> {
+    pub fn register_decoder(
+        &mut self,
+        decoder: std::sync::Arc<dyn TypeDecoder>,
+        priority: i32,
+        name: String,
+    ) -> Result<(), ReError> {
         self.register_decoder_internal(decoder, priority, name, false)
     }
 
     /// Register a custom type decoder
-    pub fn register_custom_decoder(&mut self, decoder: std::sync::Arc<dyn TypeDecoder>, priority: i32, name: String) -> Result<(), ReError> {
+    pub fn register_custom_decoder(
+        &mut self,
+        decoder: std::sync::Arc<dyn TypeDecoder>,
+        priority: i32,
+        name: String,
+    ) -> Result<(), ReError> {
         self.register_decoder_internal(decoder, priority, name, true)
     }
 
     /// Register a custom type mapping (type name -> type ID)
-    pub fn register_custom_type_mapping(&mut self, type_name: String, type_id: u8) -> Result<(), ReError> {
+    pub fn register_custom_type_mapping(
+        &mut self,
+        type_name: String,
+        type_id: u8,
+    ) -> Result<(), ReError> {
         if self.custom_type_mappings.contains_key(&type_name) {
             return Err(ReError::String(format!(
                 "Custom type '{}' is already registered",
                 type_name
             )));
         }
-        
+
         self.custom_type_mappings.insert(type_name, type_id);
         Ok(())
     }
@@ -105,9 +123,9 @@ impl TypeDecoderRegistry {
     }
 
     /// Add a callback that gets called when a decoder is registered
-    pub fn add_registration_callback<F>(&mut self, callback: F) 
-    where 
-        F: Fn(&str, u8, i32) + Send + Sync + 'static 
+    pub fn add_registration_callback<F>(&mut self, callback: F)
+    where
+        F: Fn(&str, u8, i32) + Send + Sync + 'static,
     {
         self.registration_callbacks.push(Box::new(callback));
     }
@@ -115,7 +133,7 @@ impl TypeDecoderRegistry {
     /// Set the conflict resolution strategy
     pub fn set_conflict_strategy(&mut self, strategy: ConflictResolutionStrategy) {
         self.conflict_resolution_strategy = strategy.clone();
-        
+
         // Re-sort all decoder lists according to the new strategy
         let strategy_for_sort = strategy;
         for entries in self.decoders.values_mut() {
@@ -123,17 +141,22 @@ impl TypeDecoderRegistry {
         }
     }
 
-    fn register_decoder_internal(&mut self, decoder: std::sync::Arc<dyn TypeDecoder>, priority: i32, name: String, is_custom: bool) -> Result<(), ReError> {
+    fn register_decoder_internal(
+        &mut self,
+        decoder: std::sync::Arc<dyn TypeDecoder>,
+        priority: i32,
+        name: String,
+        is_custom: bool,
+    ) -> Result<(), ReError> {
         let column_type = decoder.column_type();
-        
+
         // Check for conflicts based on strategy
         if let Some(existing_entries) = self.decoders.get(&column_type) {
             match self.conflict_resolution_strategy {
                 ConflictResolutionStrategy::FailOnConflict => {
                     return Err(ReError::String(format!(
                         "Decoder for type {} already exists: {}",
-                        column_type,
-                        existing_entries[0].name
+                        column_type, existing_entries[0].name
                     )));
                 }
                 ConflictResolutionStrategy::FirstWins => {
@@ -145,7 +168,7 @@ impl TypeDecoderRegistry {
                 }
             }
         }
-        
+
         let entry = DecoderEntry {
             decoder,
             priority,
@@ -153,23 +176,24 @@ impl TypeDecoderRegistry {
             is_custom,
             registration_time: std::time::SystemTime::now(),
         };
-        
-        let entries = self.decoders
-            .entry(column_type)
-            .or_insert_with(Vec::new);
-        
+
+        let entries = self.decoders.entry(column_type).or_insert_with(Vec::new);
+
         entries.push(entry);
         Self::sort_decoders_with_strategy(entries, &self.conflict_resolution_strategy);
-        
+
         // Call registration callbacks
         for callback in &self.registration_callbacks {
             callback(&name, column_type, priority);
         }
-        
+
         Ok(())
     }
 
-    fn sort_decoders_with_strategy(entries: &mut Vec<DecoderEntry>, strategy: &ConflictResolutionStrategy) {
+    fn sort_decoders_with_strategy(
+        entries: &mut Vec<DecoderEntry>,
+        strategy: &ConflictResolutionStrategy,
+    ) {
         match strategy {
             ConflictResolutionStrategy::HighestPriority => {
                 entries.sort_by(|a, b| b.priority.cmp(&a.priority));
@@ -216,14 +240,14 @@ impl TypeDecoderRegistry {
                 return Ok(());
             }
         }
-        
+
         Err(ReError::String(format!("Decoder '{}' not found", name)))
     }
 
     /// List all registered decoders
     pub fn list_decoders(&self) -> Vec<DecoderInfo> {
         let mut result = Vec::new();
-        
+
         for (column_type, entries) in &self.decoders {
             for entry in entries {
                 result.push(DecoderInfo {
@@ -235,8 +259,12 @@ impl TypeDecoderRegistry {
                 });
             }
         }
-        
-        result.sort_by(|a, b| a.column_type.cmp(&b.column_type).then(b.priority.cmp(&a.priority)));
+
+        result.sort_by(|a, b| {
+            a.column_type
+                .cmp(&b.column_type)
+                .then(b.priority.cmp(&a.priority))
+        });
         result
     }
 
@@ -245,12 +273,14 @@ impl TypeDecoderRegistry {
         let total_types = self.decoders.len();
         let total_decoders = self.decoders.values().map(|v| v.len()).sum();
         let conflicts = self.decoders.values().filter(|v| v.len() > 1).count();
-        let custom_decoders = self.decoders.values()
+        let custom_decoders = self
+            .decoders
+            .values()
             .flatten()
             .filter(|e| e.is_custom)
             .count();
         let custom_type_mappings = self.custom_type_mappings.len();
-        
+
         TypeDecoderStats {
             total_types,
             total_decoders,
@@ -262,9 +292,7 @@ impl TypeDecoderRegistry {
 
     /// Check if the registry has any custom decoders
     pub fn has_custom_decoders(&self) -> bool {
-        self.decoders.values()
-            .flatten()
-            .any(|e| e.is_custom)
+        self.decoders.values().flatten().any(|e| e.is_custom)
     }
 
     /// Get conflict resolution strategy
@@ -301,21 +329,25 @@ impl Default for TypeDecoderRegistry {
 mod tests {
     use super::*;
     use std::sync::Arc;
-    
+
     struct MockDecoder {
         column_type: u8,
         type_name: &'static str,
     }
-    
+
     impl TypeDecoder for MockDecoder {
-        fn decode(&self, _cursor: &mut Cursor<&[u8]>, _metadata: &ColumnMetadata) -> Result<ColumnValue, ReError> {
+        fn decode(
+            &self,
+            _cursor: &mut Cursor<&[u8]>,
+            _metadata: &ColumnMetadata,
+        ) -> Result<ColumnValue, ReError> {
             Ok(ColumnValue::Null)
         }
-        
+
         fn column_type(&self) -> u8 {
             self.column_type
         }
-        
+
         fn type_name(&self) -> &'static str {
             self.type_name
         }
@@ -324,10 +356,15 @@ mod tests {
     #[test]
     fn test_registry_register_and_get() {
         let mut registry = TypeDecoderRegistry::new();
-        let decoder = Arc::new(MockDecoder { column_type: 1, type_name: "TINYINT" });
-        
-        registry.register_decoder(decoder.clone(), 10, "test_decoder".to_string()).unwrap();
-        
+        let decoder = Arc::new(MockDecoder {
+            column_type: 1,
+            type_name: "TINYINT",
+        });
+
+        registry
+            .register_decoder(decoder.clone(), 10, "test_decoder".to_string())
+            .unwrap();
+
         let retrieved = registry.get_decoder(1).unwrap();
         assert_eq!(retrieved.type_name(), "TINYINT");
         assert!(registry.supports_type(1));
@@ -337,12 +374,22 @@ mod tests {
     #[test]
     fn test_registry_priority() {
         let mut registry = TypeDecoderRegistry::new();
-        let decoder1 = Arc::new(MockDecoder { column_type: 1, type_name: "DECODER1" });
-        let decoder2 = Arc::new(MockDecoder { column_type: 1, type_name: "DECODER2" });
-        
-        registry.register_decoder(decoder1, 5, "decoder1".to_string()).unwrap();
-        registry.register_decoder(decoder2, 10, "decoder2".to_string()).unwrap();
-        
+        let decoder1 = Arc::new(MockDecoder {
+            column_type: 1,
+            type_name: "DECODER1",
+        });
+        let decoder2 = Arc::new(MockDecoder {
+            column_type: 1,
+            type_name: "DECODER2",
+        });
+
+        registry
+            .register_decoder(decoder1, 5, "decoder1".to_string())
+            .unwrap();
+        registry
+            .register_decoder(decoder2, 10, "decoder2".to_string())
+            .unwrap();
+
         let retrieved = registry.get_decoder(1).unwrap();
         assert_eq!(retrieved.type_name(), "DECODER2"); // Higher priority
     }

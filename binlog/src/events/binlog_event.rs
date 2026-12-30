@@ -1,26 +1,24 @@
 use crate::events::event_header::Header;
-use crate::events::{
-    query, DupHandlingFlags, EmptyFlags, IncidentEventType, OptFlags,
-};
+use crate::events::{query, DupHandlingFlags, EmptyFlags, IncidentEventType, OptFlags};
 
+use crate::alias::mysql::events::gtid_log_event::GtidLogEvent;
+use crate::alias::mysql::events::previous_gtids_event::PreviousGtidsLogEvent;
 use crate::events::declare::log_event::LogEvent;
 use crate::events::protocol::delete_rows_v12_event::DeleteRowsEvent;
 use crate::events::protocol::format_description_log_event::FormatDescriptionEvent;
-use crate::alias::mysql::events::previous_gtids_event::PreviousGtidsLogEvent;
+use crate::events::protocol::int_var_event::IntVarEvent;
 use crate::events::protocol::query_event::QueryEvent;
 use crate::events::protocol::rotate_event::RotateEvent;
-use crate::events::protocol::table_map_event::TableMapEvent;
-use crate::events::protocol::update_rows_v12_event::UpdateRowsEvent;
-use crate::events::protocol::write_rows_v12_event::WriteRowsEvent;
-use serde::Serialize;
-use crate::alias::mysql::events::gtid_log_event::GtidLogEvent;
-use crate::events::protocol::int_var_event::IntVarEvent;
 use crate::events::protocol::slave_event::SlaveEvent;
 use crate::events::protocol::stop_event::StopEvent;
+use crate::events::protocol::table_map_event::TableMapEvent;
 use crate::events::protocol::unknown_event::UnknownEvent;
+use crate::events::protocol::update_rows_v12_event::UpdateRowsEvent;
 use crate::events::protocol::user_var_event::UserVarEvent;
 use crate::events::protocol::v4::start_v3_event::StartV3Event;
+use crate::events::protocol::write_rows_v12_event::WriteRowsEvent;
 use crate::events::protocol::xid_event::XidLogEvent;
+use serde::Serialize;
 
 ///
 /// Enumeration type for the different types of log events.
@@ -215,7 +213,10 @@ pub enum BinlogEvent {
     /// 27
     /// Heartbeat event to be send by master at its idle time to ensure master's online status to slave.
     /// ref: https://dev.mysql.com/doc/internals/en/heartbeat-event.html
-    Heartbeat { header: Header, checksum: u32 },
+    Heartbeat {
+        header: Header,
+        checksum: u32,
+    },
 
     /// 28
     /// In some situations, it is necessary to send over ignorable data to the
@@ -381,22 +382,24 @@ impl BinlogEvent {
 
     /// Check if this is a row-level event
     pub fn is_row_event(&self) -> bool {
-        matches!(self, 
-            BinlogEvent::WriteRows(_) | 
-            BinlogEvent::UpdateRows(_) | 
-            BinlogEvent::DeleteRows(_) |
-            BinlogEvent::PreGaWriteRowsEvent |
-            BinlogEvent::PreGaUpdateRowsEvent |
-            BinlogEvent::PreGaDeleteRowsEvent
+        matches!(
+            self,
+            BinlogEvent::WriteRows(_)
+                | BinlogEvent::UpdateRows(_)
+                | BinlogEvent::DeleteRows(_)
+                | BinlogEvent::PreGaWriteRowsEvent
+                | BinlogEvent::PreGaUpdateRowsEvent
+                | BinlogEvent::PreGaDeleteRowsEvent
         )
     }
 
     /// Check if this is a GTID-related event
     pub fn is_gtid_event(&self) -> bool {
-        matches!(self,
-            BinlogEvent::GtidLog(_) |
-            BinlogEvent::AnonymousGtidLog(_) |
-            BinlogEvent::PreviousGtidsLog(_)
+        matches!(
+            self,
+            BinlogEvent::GtidLog(_)
+                | BinlogEvent::AnonymousGtidLog(_)
+                | BinlogEvent::PreviousGtidsLog(_)
         )
     }
 
@@ -407,7 +410,7 @@ impl BinlogEvent {
                 // This would need to be implemented based on the query content
                 // For now, we assume all query events could be DDL
                 true
-            },
+            }
             _ => false,
         }
     }
@@ -449,31 +452,31 @@ impl BinlogEvent {
             BinlogEvent::AnonymousGtidLog(e) => e.len() as u32,
             BinlogEvent::PreviousGtidsLog(e) => e.len() as u32,
 
-            BinlogEvent::Load { header, .. } |
-            BinlogEvent::CreateFile { header, ..  }  |
-            BinlogEvent::AppendBlock { header, ..  }  |
-            BinlogEvent::ExecLoad { header, ..  }  |
-            BinlogEvent::DeleteFile { header, ..  }  |
-            BinlogEvent::NewLoad { header, ..  }  |
-            BinlogEvent::Rand { header, ..  }  |
-            BinlogEvent::BeginLoadQuery { header, ..  }  |
-            BinlogEvent::ExecuteLoadQueryEvent { header, ..  }  |
-            BinlogEvent::Incident { header, ..  }  |
-            BinlogEvent::Heartbeat { header, ..  }  |
-            BinlogEvent::RowQuery { header, ..  } => header.get_event_length(),
+            BinlogEvent::Load { header, .. }
+            | BinlogEvent::CreateFile { header, .. }
+            | BinlogEvent::AppendBlock { header, .. }
+            | BinlogEvent::ExecLoad { header, .. }
+            | BinlogEvent::DeleteFile { header, .. }
+            | BinlogEvent::NewLoad { header, .. }
+            | BinlogEvent::Rand { header, .. }
+            | BinlogEvent::BeginLoadQuery { header, .. }
+            | BinlogEvent::ExecuteLoadQueryEvent { header, .. }
+            | BinlogEvent::Incident { header, .. }
+            | BinlogEvent::Heartbeat { header, .. }
+            | BinlogEvent::RowQuery { header, .. } => header.get_event_length(),
 
-            BinlogEvent::IgnorableLogEvent |
-            BinlogEvent::PreGaWriteRowsEvent |
-            BinlogEvent::PreGaUpdateRowsEvent |
-            BinlogEvent::PreGaDeleteRowsEvent |
-            BinlogEvent::TRANSACTION_CONTEXT |
-            BinlogEvent::VIEW_CHANGE |
-            BinlogEvent::XA_PREPARE_LOG(_) |
-            BinlogEvent::PARTIAL_UPDATE_ROWS |
-            BinlogEvent::TRANSACTION_PAYLOAD |
-            BinlogEvent::HEARTBEAT_LOG_V2 |
-            BinlogEvent::MYSQL_ENUM_END |
-            BinlogEvent::ENUM_END_EVENT => 0,
+            BinlogEvent::IgnorableLogEvent
+            | BinlogEvent::PreGaWriteRowsEvent
+            | BinlogEvent::PreGaUpdateRowsEvent
+            | BinlogEvent::PreGaDeleteRowsEvent
+            | BinlogEvent::TRANSACTION_CONTEXT
+            | BinlogEvent::VIEW_CHANGE
+            | BinlogEvent::XA_PREPARE_LOG(_)
+            | BinlogEvent::PARTIAL_UPDATE_ROWS
+            | BinlogEvent::TRANSACTION_PAYLOAD
+            | BinlogEvent::HEARTBEAT_LOG_V2
+            | BinlogEvent::MYSQL_ENUM_END
+            | BinlogEvent::ENUM_END_EVENT => 0,
         }
     }
 
@@ -490,30 +493,33 @@ impl BinlogEvent {
 
     /// Validate the event structure and data integrity
     pub fn validate(&self) -> Result<(), common::err::decode_error::ReError> {
-        use common::err::decode_error::{ReError, ErrorContext};
+        use common::err::decode_error::{ErrorContext, ReError};
 
         let context = ErrorContext::new()
             .with_event_type(self.get_event_type_code())
             .with_operation("validate_event".to_string());
 
         // Basic length validation
-        if self.len() == 0 && !matches!(self, 
-            BinlogEvent::IgnorableLogEvent |
-            BinlogEvent::PreGaWriteRowsEvent |
-            BinlogEvent::PreGaUpdateRowsEvent |
-            BinlogEvent::PreGaDeleteRowsEvent |
-            BinlogEvent::TRANSACTION_CONTEXT |
-            BinlogEvent::VIEW_CHANGE |
-            BinlogEvent::XA_PREPARE_LOG(_) |
-            BinlogEvent::PARTIAL_UPDATE_ROWS |
-            BinlogEvent::TRANSACTION_PAYLOAD |
-            BinlogEvent::HEARTBEAT_LOG_V2 |
-            BinlogEvent::MYSQL_ENUM_END |
-            BinlogEvent::ENUM_END_EVENT
-        ) {
+        if self.len() == 0
+            && !matches!(
+                self,
+                BinlogEvent::IgnorableLogEvent
+                    | BinlogEvent::PreGaWriteRowsEvent
+                    | BinlogEvent::PreGaUpdateRowsEvent
+                    | BinlogEvent::PreGaDeleteRowsEvent
+                    | BinlogEvent::TRANSACTION_CONTEXT
+                    | BinlogEvent::VIEW_CHANGE
+                    | BinlogEvent::XA_PREPARE_LOG(_)
+                    | BinlogEvent::PARTIAL_UPDATE_ROWS
+                    | BinlogEvent::TRANSACTION_PAYLOAD
+                    | BinlogEvent::HEARTBEAT_LOG_V2
+                    | BinlogEvent::MYSQL_ENUM_END
+                    | BinlogEvent::ENUM_END_EVENT
+            )
+        {
             return Err(ReError::invalid_data_format(
                 "Event has zero length".to_string(),
-                context
+                context,
             ));
         }
 
@@ -524,19 +530,19 @@ impl BinlogEvent {
     /// Get the timestamp of the event
     pub fn get_timestamp(&self) -> Option<u32> {
         match self {
-            BinlogEvent::Load { header, .. } |
-            BinlogEvent::CreateFile { header, .. } |
-            BinlogEvent::AppendBlock { header, .. } |
-            BinlogEvent::ExecLoad { header, .. } |
-            BinlogEvent::DeleteFile { header, .. } |
-            BinlogEvent::NewLoad { header, .. } |
-            BinlogEvent::Rand { header, .. } |
-            BinlogEvent::BeginLoadQuery { header, .. } |
-            BinlogEvent::ExecuteLoadQueryEvent { header, .. } |
-            BinlogEvent::Incident { header, .. } |
-            BinlogEvent::Heartbeat { header, .. } |
-            BinlogEvent::RowQuery { header, .. } => Some(header.when),
-            
+            BinlogEvent::Load { header, .. }
+            | BinlogEvent::CreateFile { header, .. }
+            | BinlogEvent::AppendBlock { header, .. }
+            | BinlogEvent::ExecLoad { header, .. }
+            | BinlogEvent::DeleteFile { header, .. }
+            | BinlogEvent::NewLoad { header, .. }
+            | BinlogEvent::Rand { header, .. }
+            | BinlogEvent::BeginLoadQuery { header, .. }
+            | BinlogEvent::ExecuteLoadQueryEvent { header, .. }
+            | BinlogEvent::Incident { header, .. }
+            | BinlogEvent::Heartbeat { header, .. }
+            | BinlogEvent::RowQuery { header, .. } => Some(header.when),
+
             _ => None, // Header fields are private in most event types
         }
     }
@@ -544,19 +550,19 @@ impl BinlogEvent {
     /// Get the server ID of the event
     pub fn get_server_id(&self) -> Option<u32> {
         match self {
-            BinlogEvent::Load { header, .. } |
-            BinlogEvent::CreateFile { header, .. } |
-            BinlogEvent::AppendBlock { header, .. } |
-            BinlogEvent::ExecLoad { header, .. } |
-            BinlogEvent::DeleteFile { header, .. } |
-            BinlogEvent::NewLoad { header, .. } |
-            BinlogEvent::Rand { header, .. } |
-            BinlogEvent::BeginLoadQuery { header, .. } |
-            BinlogEvent::ExecuteLoadQueryEvent { header, .. } |
-            BinlogEvent::Incident { header, .. } |
-            BinlogEvent::Heartbeat { header, .. } |
-            BinlogEvent::RowQuery { header, .. } => Some(header.server_id),
-            
+            BinlogEvent::Load { header, .. }
+            | BinlogEvent::CreateFile { header, .. }
+            | BinlogEvent::AppendBlock { header, .. }
+            | BinlogEvent::ExecLoad { header, .. }
+            | BinlogEvent::DeleteFile { header, .. }
+            | BinlogEvent::NewLoad { header, .. }
+            | BinlogEvent::Rand { header, .. }
+            | BinlogEvent::BeginLoadQuery { header, .. }
+            | BinlogEvent::ExecuteLoadQueryEvent { header, .. }
+            | BinlogEvent::Incident { header, .. }
+            | BinlogEvent::Heartbeat { header, .. }
+            | BinlogEvent::RowQuery { header, .. } => Some(header.server_id),
+
             _ => None, // Header fields are private in most event types
         }
     }

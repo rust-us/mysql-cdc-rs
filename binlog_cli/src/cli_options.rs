@@ -1,8 +1,8 @@
 use serde::Serialize;
 
 use common::config::load_style::Format;
-use common::err::CResult;
 use common::err::decode_error::ReError;
+use common::err::CResult;
 use connection::binlog::binlog_subscribe::SubscribeOptions;
 use relay_log::pipeline::{DEFAULT_CHECKPOINT_INTERVAL, DEFAULT_PIPELINE_CAPACITY};
 

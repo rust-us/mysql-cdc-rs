@@ -1,25 +1,22 @@
-use std::collections::HashMap;
-use std::fmt::Debug;
-use std::io::Cursor;
-use byteorder::{LittleEndian, ReadBytesExt};
-use nom::{
-    bytes::complete::{tag},
-    IResult,
-};
-use serde::Serialize;
-use common::err::decode_error::ReError;
 use crate::alias::mysql::events::gtid_log_event::GtidLogEvent;
 use crate::alias::mysql::gtid::gtid_set::GtidSet;
 use crate::b_type::LogEventType::{FORMAT_DESCRIPTION_EVENT, ROTATE_EVENT};
 use crate::events::event_header_flag::EventFlag;
 use crate::events::event_raw::HeaderRef;
 use crate::events::log_context::{ILogContext, LogContextRef};
+use byteorder::{LittleEndian, ReadBytesExt};
+use common::err::decode_error::ReError;
+use nom::{bytes::complete::tag, IResult};
+use serde::Serialize;
+use std::collections::HashMap;
+use std::fmt::Debug;
+use std::io::Cursor;
 
 pub const HEADER_LEN: u8 = 4;
 
 pub const GTID_SET_STRING: &str = "gtid_str";
 pub const CURRENT_GTID_STRING: &str = "curt_gtid";
-pub const CURRENT_GTID_SN: &str= "curt_gtid_sn";
+pub const CURRENT_GTID_SN: &str = "curt_gtid_sn";
 pub const CURRENT_GTID_LAST_COMMIT: &str = "curt_gtid_lct";
 
 /////////////////////////////////////
@@ -94,9 +91,9 @@ pub struct Header {
     /// checksum, Placeholder for event checksum while writing to binlog.
     pub checksum: u32,
 
-    log_file_name : String,
+    log_file_name: String,
 
-    pub gtid_map : HashMap<String, String>,
+    pub gtid_map: HashMap<String, String>,
 }
 
 impl Default for Header {
@@ -118,7 +115,6 @@ impl Default for Header {
 }
 
 impl Header {
-
     pub fn get_event_length(&self) -> u32 {
         self.event_length
     }
@@ -149,36 +145,63 @@ impl Header {
         }
 
         let gtid = gtid_set.unwrap();
-        self.gtid_map.insert(GTID_SET_STRING.to_string(), gtid.to_string());
+        self.gtid_map
+            .insert(GTID_SET_STRING.to_string(), gtid.to_string());
 
         if gtid_event.is_none() {
             return;
         }
 
         let e = gtid_event.unwrap();
-        self.gtid_map.insert(CURRENT_GTID_STRING.to_string(), e.get_gtid_str());
-        self.gtid_map.insert(CURRENT_GTID_SN.to_string(), e.get_sequence_number().to_string());
-        self.gtid_map.insert(CURRENT_GTID_LAST_COMMIT.to_string(), e.get_last_committed().to_string());
+        self.gtid_map
+            .insert(CURRENT_GTID_STRING.to_string(), e.get_gtid_str());
+        self.gtid_map.insert(
+            CURRENT_GTID_SN.to_string(),
+            e.get_sequence_number().to_string(),
+        );
+        self.gtid_map.insert(
+            CURRENT_GTID_LAST_COMMIT.to_string(),
+            e.get_last_committed().to_string(),
+        );
     }
 
     pub fn update_checksum(&mut self, checksum: u32) {
         self.checksum = checksum;
     }
 
-    pub fn new(log_file_name:String, when: u32,
-               event_type: u8, server_id: u32,
-               event_length: u32, log_pos: u64,
-               flags: u16) -> Self {
+    pub fn new(
+        log_file_name: String,
+        when: u32,
+        event_type: u8,
+        server_id: u32,
+        event_length: u32,
+        log_pos: u64,
+        flags: u16,
+    ) -> Self {
         let _flags_attr = EventFlag::from(flags);
 
-        Header::new_with_checksum_alg(log_file_name, when, event_type, server_id,
-                                      event_length, log_pos, flags, 0)
+        Header::new_with_checksum_alg(
+            log_file_name,
+            when,
+            event_type,
+            server_id,
+            event_length,
+            log_pos,
+            flags,
+            0,
+        )
     }
 
-    pub fn new_with_checksum_alg(log_file_name:String, when: u32,
-               event_type: u8, server_id: u32,
-               event_length: u32, log_pos: u64,
-               flags: u16, checksum_alg: u8) -> Self {
+    pub fn new_with_checksum_alg(
+        log_file_name: String,
+        when: u32,
+        event_type: u8,
+        server_id: u32,
+        event_length: u32,
+        log_pos: u64,
+        flags: u16,
+        checksum_alg: u8,
+    ) -> Self {
         let flags_attr = EventFlag::from(flags);
 
         Header {
@@ -215,11 +238,16 @@ impl Header {
         let current_binlog_version = _context.get_format_description().binlog_version;
 
         if current_binlog_version == 1 {
-            return
-                Ok(
-                    Header::new_with_checksum_alg("".to_string(), timestamp, event_type, server_id,
-                                                  event_length, 0, 0, checksum_alg),
-                );
+            return Ok(Header::new_with_checksum_alg(
+                "".to_string(),
+                timestamp,
+                event_type,
+                server_id,
+                event_length,
+                0,
+                0,
+                checksum_alg,
+            ));
         }
 
         // 4.0 or newer
@@ -234,7 +262,8 @@ impl Header {
         // until it finds a Format_desc).
         if current_binlog_version == 3
             && event_type < FORMAT_DESCRIPTION_EVENT as u8
-            && log_pos != 0 {
+            && log_pos != 0
+        {
             // If log_pos=0, don't change it. log_pos==0 is a marker to mean
             // "don't change rli->group_master_log_pos" (see inc_group_relay_log_pos()).
             // As it is unreal log_pos, adding the event len's is nonsense.
@@ -249,11 +278,16 @@ impl Header {
         let flags = cursor.read_u16::<LittleEndian>()?;
 
         if event_type == ROTATE_EVENT as u8 {
-            return
-                Ok(
-                    Header::new_with_checksum_alg("".to_string(), timestamp, event_type, server_id,
-                                                  event_length, log_pos as u64, flags, checksum_alg),
-                );
+            return Ok(Header::new_with_checksum_alg(
+                "".to_string(),
+                timestamp,
+                event_type,
+                server_id,
+                event_length,
+                log_pos as u64,
+                flags,
+                checksum_alg,
+            ));
         }
 
         if event_type == FORMAT_DESCRIPTION_EVENT as u8 {
@@ -267,22 +301,33 @@ impl Header {
             // Then we are done.
 
             // need do parser checksumAlg, parser crc
-            return
-                Ok(
-                    Header::new_with_checksum_alg("".to_string(), timestamp, event_type, server_id,
-                                                  event_length, log_pos as u64, flags, checksum_alg),
-                );
+            return Ok(Header::new_with_checksum_alg(
+                "".to_string(),
+                timestamp,
+                event_type,
+                server_id,
+                event_length,
+                log_pos as u64,
+                flags,
+                checksum_alg,
+            ));
         }
 
         // need do parser checksumAlg, parser crc
-        Ok(
-            Header::new_with_checksum_alg("".to_string(), timestamp, event_type, server_id,
-                                          event_length, log_pos as u64, flags, checksum_alg),
-        )
+        Ok(Header::new_with_checksum_alg(
+            "".to_string(),
+            timestamp,
+            event_type,
+            server_id,
+            event_length,
+            log_pos as u64,
+            flags,
+            checksum_alg,
+        ))
     }
 
-    pub fn copy(source: HeaderRef) -> Self  {
-        let log_file_name : String = source.borrow().get_log_file_name();
+    pub fn copy(source: HeaderRef) -> Self {
+        let log_file_name: String = source.borrow().get_log_file_name();
 
         Header {
             when: source.borrow().when,
@@ -299,8 +344,12 @@ impl Header {
         }
     }
 
-    pub fn copy_and_get(source: HeaderRef, checksum: u32, gtid_map : HashMap<String, String>) -> Self  {
-        let log_file_name : String = source.borrow().get_log_file_name();
+    pub fn copy_and_get(
+        source: HeaderRef,
+        checksum: u32,
+        gtid_map: HashMap<String, String>,
+    ) -> Self {
+        let log_file_name: String = source.borrow().get_log_file_name();
 
         Header {
             when: source.borrow().when,
@@ -320,8 +369,6 @@ impl Header {
 
 #[cfg(test)]
 mod test {
-    
-    
 
     #[test]
     fn test() {

@@ -1,14 +1,14 @@
-use std::cell::{RefCell};
-use std::sync::Arc;
-use std::time::{Duration, Instant};
-use binlog::events::binlog_event::BinlogEvent;
-use common::err::CResult;
 use crate::binlog::binlog_events::BinlogEvents;
 use crate::binlog::reg::FunctionRegistry;
+use binlog::events::binlog_event::BinlogEvent;
+use common::err::CResult;
+use std::cell::RefCell;
+use std::sync::Arc;
+use std::time::{Duration, Instant};
 
-const END_OF_ELAPSED_TIME :&str = "end_of_elapsed_time";
+const END_OF_ELAPSED_TIME: &str = "end_of_elapsed_time";
 #[allow(dead_code)]
-const ADD_RECEIVES_BYTES:&str = "add_receives_bytes";
+const ADD_RECEIVES_BYTES: &str = "add_receives_bytes";
 
 // pub type BinlogEventsWrapperRef = Arc<RefCell<BinlogEventsWrapper>>;
 pub type BinlogEventsHolderRef = Arc<RefCell<BinlogEventsHolder>>;
@@ -16,7 +16,6 @@ pub type BinlogEventsHolderRef = Arc<RefCell<BinlogEventsHolder>>;
 #[derive(Debug)]
 pub struct BinlogEventsWrapper {
     holder: BinlogEventsHolderRef,
-
 }
 
 #[derive(Debug)]
@@ -51,7 +50,8 @@ impl BinlogEventsWrapper {
     }
 
     pub fn get_iter(&self) -> BinlogEventsWrapperIter {
-        let iter = BinlogEventsWrapperIter::new(self.holder.borrow().binlogs.clone(), self.holder.clone());
+        let iter =
+            BinlogEventsWrapperIter::new(self.holder.borrow().binlogs.clone(), self.holder.clone());
 
         iter
     }
@@ -127,8 +127,9 @@ impl Iterator for BinlogEventsWrapperIter {
 
     fn next(&mut self) -> Option<Self::Item> {
         let next = self.binlogs.borrow_mut().next();
-        if next.is_none()  {
-            self.registry.call_function(END_OF_ELAPSED_TIME, self.holder.clone(), 1);
+        if next.is_none() {
+            self.registry
+                .call_function(END_OF_ELAPSED_TIME, self.holder.clone(), 1);
 
             return None;
         }

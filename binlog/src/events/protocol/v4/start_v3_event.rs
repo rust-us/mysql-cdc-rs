@@ -1,14 +1,14 @@
-use std::collections::HashMap;
-use std::io::{Cursor, Read};
-use byteorder::{LittleEndian, ReadBytesExt};
-use serde::Serialize;
-use common::err::decode_error::ReError;
 use crate::decoder::table_cache_manager::TableCacheManager;
 use crate::events::declare::log_event::LogEvent;
 use crate::events::event_header::Header;
 use crate::events::event_raw::HeaderRef;
 use crate::events::log_context::{ILogContext, LogContextRef};
 use crate::events::protocol::table_map_event::TableMapEvent;
+use byteorder::{LittleEndian, ReadBytesExt};
+use common::err::decode_error::ReError;
+use serde::Serialize;
+use std::collections::HashMap;
+use std::io::{Cursor, Read};
 
 /// We could have used SERVER_VERSION_LENGTH, but this introduces an obscure
 /// dependency - if somebody decided to change SERVER_VERSION_LENGTH this
@@ -54,7 +54,6 @@ impl LogEvent for StartV3Event {
         _table_map: Option<&HashMap<u64, TableMapEvent>>,
         _table_cache_manager: Option<&TableCacheManager>,
     ) -> Result<Self, ReError> {
-
         let _context = context.borrow_mut();
         let _common_header_len = _context.get_format_description().common_header_len;
 
@@ -68,8 +67,7 @@ impl LogEvent for StartV3Event {
         Ok(StartV3Event {
             header: Header::copy(header),
             binlog_version,
-            server_version
+            server_version,
         })
     }
 }
-

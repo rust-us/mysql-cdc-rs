@@ -1,7 +1,7 @@
+use crate::utils::extract_string;
 use nom::{bytes::complete::take, combinator::map, number::complete::le_u8, IResult};
 use serde::Serialize;
 use tracing::error;
-use crate::utils::extract_string;
 
 /// Last event of a statement
 pub const STMT_END_F: u8 = 1;
@@ -18,12 +18,11 @@ pub const RELAXED_UNIQUE_CHECKS_F: u8 = 1 << 2;
 ///
 pub const COMPLETE_ROWS_F: u8 = 1 << 3;
 
-
 ///  RW = "RoWs"
 pub const RW_MAPID_OFFSET: u8 = 0;
-pub const  RW_FLAGS_OFFSET: u8 = 6;
+pub const RW_FLAGS_OFFSET: u8 = 6;
 pub const RW_VHLEN_OFFSET: u8 = 8;
-pub const  RW_V_TAG_LEN: u8 = 1;
+pub const RW_V_TAG_LEN: u8 = 1;
 pub const RW_V_EXTRAINFO_TAG: u8 = 0x00;
 
 #[derive(Debug, Serialize, PartialEq, Eq, Clone)]
@@ -145,7 +144,6 @@ pub fn parse_extra_data<'a>(input: &'a [u8]) -> IResult<&'a [u8], ExtraData> {
         },
     ))
 }
-
 
 #[cfg(test)]
 mod test {

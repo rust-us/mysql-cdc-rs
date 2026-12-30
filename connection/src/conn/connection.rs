@@ -209,7 +209,10 @@ impl Connection {
                 channel.write_packet(&ssl_command.serialize()?, seq_num)?;
                 // 切换到ssl
                 channel = channel.upgrade_to_ssl(&ssl_opts, &domain)?;
-                info!("connection upgraded to SSL (ssl mode: {})", self.options.ssl_mode.as_str());
+                info!(
+                    "connection upgraded to SSL (ssl mode: {})",
+                    self.options.ssl_mode.as_str()
+                );
             }
         }
 

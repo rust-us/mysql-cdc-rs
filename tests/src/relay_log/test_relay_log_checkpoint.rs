@@ -33,8 +33,10 @@ fn test_checkpoint_save_load_clear() -> CResult<()> {
     assert_eq!(7, checkpoint.position());
 
     // 原子写不应残留临时文件
-    assert!(!manager.path().with_extension("json.tmp").exists(),
-            "temporary file should be renamed away");
+    assert!(
+        !manager.path().with_extension("json.tmp").exists(),
+        "temporary file should be renamed away"
+    );
 
     // 转换
     let position: BinlogPosition = checkpoint.to_binlog_position();
@@ -61,7 +63,10 @@ fn test_checkpoint_corrupted_file_is_ignored() -> CResult<()> {
     let manager = CheckpointManager::in_dir(&temp_dir);
     std::fs::write(manager.path(), b"{ not a valid json")?;
 
-    assert!(manager.load()?.is_none(), "corrupted checkpoint should be ignored");
+    assert!(
+        manager.load()?.is_none(),
+        "corrupted checkpoint should be ignored"
+    );
 
     let _ = std::fs::remove_dir_all(&temp_dir);
     Ok(())

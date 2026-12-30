@@ -1,11 +1,11 @@
-use std::io::Cursor;
-use byteorder::{LittleEndian, ReadBytesExt};
-use common::err::decode_error::ReError;
-use common::binlog::column::column_type::SrcColumnType;
 use crate::column::column_metadata::ColumnMetadata;
 use crate::column::column_value_unified::ColumnValue;
 use crate::column::type_decoder::TypeDecoder;
 use crate::row::decimal::parse_decimal;
+use byteorder::{LittleEndian, ReadBytesExt};
+use common::binlog::column::column_type::SrcColumnType;
+use common::err::decode_error::ReError;
+use std::io::Cursor;
 
 /// Decoder for TINYINT type
 pub struct TinyIntDecoder;
@@ -17,7 +17,11 @@ impl TinyIntDecoder {
 }
 
 impl TypeDecoder for TinyIntDecoder {
-    fn decode(&self, cursor: &mut Cursor<&[u8]>, metadata: &ColumnMetadata) -> Result<ColumnValue, ReError> {
+    fn decode(
+        &self,
+        cursor: &mut Cursor<&[u8]>,
+        metadata: &ColumnMetadata,
+    ) -> Result<ColumnValue, ReError> {
         let value = cursor.read_u8()?;
         if metadata.unsigned {
             Ok(ColumnValue::UTinyInt(value))
@@ -49,7 +53,11 @@ impl SmallIntDecoder {
 }
 
 impl TypeDecoder for SmallIntDecoder {
-    fn decode(&self, cursor: &mut Cursor<&[u8]>, metadata: &ColumnMetadata) -> Result<ColumnValue, ReError> {
+    fn decode(
+        &self,
+        cursor: &mut Cursor<&[u8]>,
+        metadata: &ColumnMetadata,
+    ) -> Result<ColumnValue, ReError> {
         let value = cursor.read_u16::<LittleEndian>()?;
         if metadata.unsigned {
             Ok(ColumnValue::USmallInt(value))
@@ -81,7 +89,11 @@ impl MediumIntDecoder {
 }
 
 impl TypeDecoder for MediumIntDecoder {
-    fn decode(&self, cursor: &mut Cursor<&[u8]>, metadata: &ColumnMetadata) -> Result<ColumnValue, ReError> {
+    fn decode(
+        &self,
+        cursor: &mut Cursor<&[u8]>,
+        metadata: &ColumnMetadata,
+    ) -> Result<ColumnValue, ReError> {
         let value = cursor.read_u24::<LittleEndian>()?;
         if metadata.unsigned {
             Ok(ColumnValue::UMediumInt(value))
@@ -113,7 +125,11 @@ impl IntDecoder {
 }
 
 impl TypeDecoder for IntDecoder {
-    fn decode(&self, cursor: &mut Cursor<&[u8]>, metadata: &ColumnMetadata) -> Result<ColumnValue, ReError> {
+    fn decode(
+        &self,
+        cursor: &mut Cursor<&[u8]>,
+        metadata: &ColumnMetadata,
+    ) -> Result<ColumnValue, ReError> {
         let value = cursor.read_u32::<LittleEndian>()?;
         if metadata.unsigned {
             Ok(ColumnValue::UInt(value))
@@ -145,7 +161,11 @@ impl BigIntDecoder {
 }
 
 impl TypeDecoder for BigIntDecoder {
-    fn decode(&self, cursor: &mut Cursor<&[u8]>, metadata: &ColumnMetadata) -> Result<ColumnValue, ReError> {
+    fn decode(
+        &self,
+        cursor: &mut Cursor<&[u8]>,
+        metadata: &ColumnMetadata,
+    ) -> Result<ColumnValue, ReError> {
         let value = cursor.read_u64::<LittleEndian>()?;
         if metadata.unsigned {
             Ok(ColumnValue::UBigInt(value))
@@ -177,7 +197,11 @@ impl FloatDecoder {
 }
 
 impl TypeDecoder for FloatDecoder {
-    fn decode(&self, cursor: &mut Cursor<&[u8]>, _metadata: &ColumnMetadata) -> Result<ColumnValue, ReError> {
+    fn decode(
+        &self,
+        cursor: &mut Cursor<&[u8]>,
+        _metadata: &ColumnMetadata,
+    ) -> Result<ColumnValue, ReError> {
         let value = cursor.read_f32::<LittleEndian>()?;
         Ok(ColumnValue::Float(value))
     }
@@ -205,7 +229,11 @@ impl DoubleDecoder {
 }
 
 impl TypeDecoder for DoubleDecoder {
-    fn decode(&self, cursor: &mut Cursor<&[u8]>, _metadata: &ColumnMetadata) -> Result<ColumnValue, ReError> {
+    fn decode(
+        &self,
+        cursor: &mut Cursor<&[u8]>,
+        _metadata: &ColumnMetadata,
+    ) -> Result<ColumnValue, ReError> {
         let value = cursor.read_f64::<LittleEndian>()?;
         Ok(ColumnValue::Double(value))
     }
@@ -233,7 +261,11 @@ impl DecimalDecoder {
 }
 
 impl TypeDecoder for DecimalDecoder {
-    fn decode(&self, cursor: &mut Cursor<&[u8]>, metadata: &ColumnMetadata) -> Result<ColumnValue, ReError> {
+    fn decode(
+        &self,
+        cursor: &mut Cursor<&[u8]>,
+        metadata: &ColumnMetadata,
+    ) -> Result<ColumnValue, ReError> {
         let decimal_str = parse_decimal(cursor, metadata.metadata)?;
         Ok(ColumnValue::Decimal(decimal_str))
     }
@@ -258,7 +290,7 @@ mod tests {
         let data = vec![42u8];
         let mut cursor = Cursor::new(data.as_slice());
         let metadata = ColumnMetadata::new(SrcColumnType::Tiny as u8, 0);
-        
+
         let result = decoder.decode(&mut cursor, &metadata).unwrap();
         assert_eq!(result, ColumnValue::TinyInt(42));
     }
@@ -269,7 +301,7 @@ mod tests {
         let data = vec![200u8];
         let mut cursor = Cursor::new(data.as_slice());
         let metadata = ColumnMetadata::new(SrcColumnType::Tiny as u8, 0).with_unsigned(true);
-        
+
         let result = decoder.decode(&mut cursor, &metadata).unwrap();
         assert_eq!(result, ColumnValue::UTinyInt(200));
     }

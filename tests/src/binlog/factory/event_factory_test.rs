@@ -1,19 +1,18 @@
-
 #[cfg(test)]
 mod test {
+    use crate::binlog::factory::test_iter_owener::TestOwenerIter;
+    use binlog::decoder::event_decoder::LogEventDecoder;
+    use binlog::events::binlog_event::BinlogEvent;
+    use binlog::events::event_header::Header;
+    use binlog::events::event_raw::EventRaw;
+    use binlog::events::log_context::{ILogContext, LogContext, LogContextRef};
+    use binlog::events::log_position::LogFilePosition;
+    use binlog::factory::event_factory::{EventFactory, EventReaderOption, IEventFactory};
+    use common::err::decode_error::ReError;
+    use common::log::tracing_factory::TracingFactory;
     use std::cell::RefCell;
     use std::rc::Rc;
     use tracing::debug;
-    use binlog::decoder::event_decoder::LogEventDecoder;
-    use binlog::events::binlog_event::BinlogEvent;
-    use binlog::events::event_raw::EventRaw;
-    use binlog::factory::event_factory::{EventFactory, EventReaderOption, IEventFactory};
-    use binlog::events::event_header::Header;
-    use binlog::events::log_context::{ILogContext, LogContext, LogContextRef};
-    use binlog::events::log_position::LogFilePosition;
-    use common::err::decode_error::ReError;
-    use common::log::tracing_factory::TracingFactory;
-    use crate::binlog::factory::test_iter_owener::TestOwenerIter;
 
     ///EventRaw 转为 Event
     fn event_raw_to_event(raw: &EventRaw, context: LogContextRef) -> Result<BinlogEvent, ReError> {
@@ -37,7 +36,7 @@ mod test {
 
         let (i, _) = Header::check_start(bytes).unwrap();
 
-        let mut _context:LogContext = LogContext::default();
+        let mut _context: LogContext = LogContext::default();
         _context.force_set_log_position(LogFilePosition::new("test"));
         let context = Rc::new(RefCell::new(_context));
 
@@ -52,7 +51,7 @@ mod test {
             match rs {
                 Err(_e) => {
                     // todo , ignore
-                },
+                }
                 Ok(e) => {
                     event_list.push(e);
                 }
@@ -75,7 +74,9 @@ mod test {
 
         let mut factory = EventFactory::new(false);
 
-        let (remaing, event_list) = factory.parser_bytes(&part1, &EventReaderOption::default()).unwrap();
+        let (remaing, event_list) = factory
+            .parser_bytes(&part1, &EventReaderOption::default())
+            .unwrap();
         assert_eq!(remaing.len(), 75);
         assert_eq!(event_list.len(), 3);
     }

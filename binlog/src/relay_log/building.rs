@@ -1,11 +1,6 @@
+pub struct RelayLogBuilding {}
 
-pub struct RelayLogBuilding {
-
-}
-
-impl RelayLogBuilding {
-
-}
+impl RelayLogBuilding {}
 
 #[test]
 pub fn test() {

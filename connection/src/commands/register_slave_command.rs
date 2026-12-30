@@ -1,7 +1,7 @@
+use crate::commands::command::CommandType;
+use byteorder::{LittleEndian, WriteBytesExt};
 use std::io;
 use std::io::Cursor;
-use byteorder::{LittleEndian, WriteBytesExt};
-use crate::commands::command::CommandType;
 
 /// Used for MariaDB Gtid replication.
 /// See <a href="https://dev.mysql.com/doc/internals/en/com-register-slave.html">MySQL docs</a>
