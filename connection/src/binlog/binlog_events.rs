@@ -1,7 +1,6 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicUsize, Ordering};
 use binlog::decoder::event_decoder::{LogEventDecoder};
 use binlog::events::checksum_type::ChecksumType;
 use binlog::events::binlog_event::BinlogEvent;
@@ -10,8 +9,8 @@ use binlog::events::event_raw::HeaderRef;
 use binlog::events::log_context::{ILogContext, LogContext, LogContextRef};
 use binlog::events::log_position::LogFilePosition;
 use binlog::events::protocol::format_description_log_event::LOG_EVENT_HEADER_LEN;
-use binlog::factory::event_factory::{EventReaderOption, IEventFactory};
-use common::binlog::{EVENT_HEADER_SIZE, PAYLOAD_BUFFER_SIZE};
+use binlog::factory::event_factory::EventReaderOption;
+use common::binlog::EVENT_HEADER_SIZE;
 use common::err::CResult;
 use common::err::decode_error::ReError;
 use crate::conn::packet_channel::PacketChannel;
@@ -32,9 +31,9 @@ pub struct BinlogEvents {
 }
 
 impl BinlogEvents {
-    pub fn new(channel: Arc<RefCell<PacketChannel>>, log_context: LogContextRef, checksum: ChecksumType,
+    pub fn new(channel: Arc<RefCell<PacketChannel>>, log_context: LogContextRef, _checksum: ChecksumType,
                payload_buffer_size: usize) -> Result<Self, ReError> {
-        let mut parser = LogEventDecoder::new()?;
+        let parser = LogEventDecoder::new()?;
 
         let options = EventReaderOption::debug_with_payload_buffer_size(payload_buffer_size);
 

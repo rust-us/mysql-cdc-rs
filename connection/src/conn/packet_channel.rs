@@ -169,7 +169,7 @@ impl PacketChannel {
     fn write_fragment(&mut self, fragment: &[u8], seq_num: u8) -> CResult<()> {
         self.stream.write_u24::<LittleEndian>(fragment.len() as u32)?;
         self.stream.write_u8(seq_num)?;
-        self.stream.write(fragment)?;
+        self.stream.write_all(fragment)?;
         Ok(())
     }
 
@@ -263,6 +263,7 @@ enum ChannelStream {
 }
 
 impl ChannelStream {
+    #[allow(dead_code)]
     pub fn shutdown(&mut self) -> io::Result<()> {
         match self {
             ChannelStream::Tcp(stream) => stream.shutdown(Shutdown::Both),
@@ -437,7 +438,7 @@ mod test {
             let (mut socket, _) = listener.accept().unwrap();
             let mut total: Vec<u8> = Vec::new();
             let mut fragments = 0usize;
-            let mut last_len = 0usize;
+            let mut last_len;
 
             loop {
                 let mut header = [0u8; 4];

@@ -60,6 +60,7 @@ struct CacheEntry {
     created_at: Instant,
     access_count: u64,
     last_accessed: Instant,
+    #[allow(dead_code)]
     parse_time_ns: u64,
 }
 

@@ -4,7 +4,7 @@ use std::io::Cursor;
 use std::rc::Rc;
 use std::sync::Arc;
 use tracing::{error, info, warn};
-use common::err::decode_error::{Needed, ReError, ErrorContext};
+use common::err::decode_error::{ReError, ErrorContext};
 use crate::b_type::LogEventType;
 use crate::binlog_server::TABLE_MAP_EVENT;
 use crate::decoder::event_decoder_registry::{EventDecoderRegistry, EventDecoderRegistryRef};
@@ -31,6 +31,7 @@ pub struct LogEventDecoder {
     pub table_map: HashMap<u64, TableMapEvent>,
 
     /// 上次未处理完的包
+    #[allow(dead_code)]
     remaing_bytes: Vec<u8>,
 
     table_cache_manager: TableCacheManager,
@@ -201,8 +202,8 @@ impl LogEventDecoder {
     }
 
     /// Parsing and processing of each event
-    pub fn event_parse_mergr(&mut self, slice: &[u8], mut header: HeaderRef,
-                       mut context: LogContextRef) -> Result<BinlogEvent, ReError> {
+    pub fn event_parse_mergr(&mut self, slice: &[u8], header: HeaderRef,
+                       context: LogContextRef) -> Result<BinlogEvent, ReError> {
         // let mut parser_bytes = Vec::<u8>::new();
         // if self.remaing_bytes.len() > 0 {
         //     parser_bytes.extend(&self.remaing_bytes);
@@ -230,8 +231,8 @@ impl LogEventDecoder {
     }
 
     /// Parsing and processing of each event
-    pub fn event_parse(&mut self, slice: &[u8], mut header: HeaderRef,
-                                  mut context: LogContextRef) -> Result<BinlogEvent, ReError> {
+    pub fn event_parse(&mut self, slice: &[u8], header: HeaderRef,
+                                  context: LogContextRef) -> Result<BinlogEvent, ReError> {
         let checksum_type = &self.checksum_type;
         let position = header.borrow().get_log_pos();
         let b_type = header.borrow().event_type;
@@ -266,10 +267,10 @@ impl LogEventDecoder {
         }
 
         // Consider verifying checksum
-        let mut cursor = match checksum_type {
-            ChecksumType::None => Cursor::new(slice.clone()),
+        let _cursor = match checksum_type {
+            ChecksumType::None => Cursor::new(slice),
             // 此处认为 slice 中不应该包含 crc信息。 暂时在内部处理掉， 后续再同意约束处理
-            ChecksumType::Crc32 => Cursor::new(slice.clone()),
+            ChecksumType::Crc32 => Cursor::new(slice),
             // ChecksumType::Crc32 => Cursor::new(&slice.clone()[0..slice.len() - 4]),
         };
 

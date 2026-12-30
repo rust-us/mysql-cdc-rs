@@ -95,6 +95,7 @@ struct FileBinlogReaderIterator {
 
     stream: File,
 
+    #[allow(dead_code)]
     skip_magic_buffer: bool,
 
     /// stream 与 source_bytes 的解析器

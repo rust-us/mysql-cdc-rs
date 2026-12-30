@@ -34,8 +34,8 @@ impl LogEvent for UnknownEvent {
         self.header.get_event_length() as i32
     }
 
-    fn parse(cursor: &mut Cursor<&[u8]>, header: HeaderRef, context: LogContextRef, table_map: Option<&HashMap<u64, TableMapEvent>>,
-             table_cache_manager: Option<&TableCacheManager>,)
+    fn parse(cursor: &mut Cursor<&[u8]>, header: HeaderRef, _context: LogContextRef, _table_map: Option<&HashMap<u64, TableMapEvent>>,
+             _table_cache_manager: Option<&TableCacheManager>,)
         -> Result<UnknownEvent, ReError> {
         let checksum = cursor.read_u32::<LittleEndian>()?;
 

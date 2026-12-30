@@ -2,7 +2,7 @@
 mod test {
     use tracing::debug;
     use binlog::alias::mysql::events::gtid_log_event::GtidLogEvent;
-    use binlog::column;
+    
     use binlog::events::binlog_event::BinlogEvent::{
         AnonymousGtidLog, BeginLoadQuery, DeleteRows, ExecuteLoadQueryEvent, FormatDescription,
         GtidLog, IntVar, PreviousGtidsLog, Query, Rand, Rotate, RowQuery, Stop, TableMap,
@@ -25,7 +25,7 @@ mod test {
     use binlog::events::protocol::xid_event::XidLogEvent;
     use binlog::factory::event_factory::{EventFactory, EventReaderOption, IEventFactory};
     use binlog::row::row_data::{RowData, UpdateRowData};
-    use common::binlog::column::column_type::SrcColumnType::VarChar;
+    
     use common::binlog::column::column_value::SrcColumnValue::{Blob, Float, Double, Int, String, Decimal};
     use common::log::tracing_factory::TracingFactory;
 
@@ -43,7 +43,7 @@ mod test {
 
     #[test]
     fn test_query() {
-        let mut input = include_bytes!("../../events/5.7/02_query/log.bin");
+        let input = include_bytes!("../../events/5.7/02_query/log.bin");
 
         let mut factory = EventFactory::new(false);
         let (remain, output) = factory.parser_bytes(input, &EventReaderOption::debug()).unwrap();
@@ -56,7 +56,7 @@ mod test {
 
     #[test]
     fn test_stop() {
-        let mut input = include_bytes!("../../events/5.7/03_stop/log.bin");
+        let input = include_bytes!("../../events/5.7/03_stop/log.bin");
         println!("println： {:?}", input);
         debug!("log： read {:?} bytes", input);
 
@@ -129,8 +129,8 @@ mod test {
             UserVar(UserVarEvent {
                         name,
                         value: Some(VariableValue {
-                                        is_null,
-                                        var_type,
+                                        is_null: _,
+                                        var_type: _,
                                         d_type,
                                         collation,
                                         ..
@@ -151,8 +151,8 @@ mod test {
             UserVar(UserVarEvent {
                         name,
                         value: Some(VariableValue {
-                                        is_null,
-                                        var_type,
+                                        is_null: _,
+                                        var_type: _,
                                         d_type,
                                         collation,
                                         ..
@@ -170,8 +170,8 @@ mod test {
             UserVar (UserVarEvent {
                          name,
                          value: Some(VariableValue {
-                                         is_null,
-                                         var_type,
+                                         is_null: _,
+                                         var_type: _,
                                          d_type,
                                          collation,
                                          ..
@@ -314,7 +314,7 @@ mod test {
         let (remain, output) = factory.parser_bytes(input, &EventReaderOption::default()).unwrap();
         assert_eq!(remain.len(), 0);
 
-        let row_data = RowData::new_with_cells(vec![
+        let _row_data = RowData::new_with_cells(vec![
             Some(common::binlog::column::column_value::SrcColumnValue::BigInt(1)),
             Some(common::binlog::column::column_value::SrcColumnValue::String(
                 "abcde".to_string(),
@@ -325,7 +325,7 @@ mod test {
             WriteRows(WriteRowsEvent {
                 table_id,
                 columns_number,
-                rows,
+                rows: _,
                 ..
             }) => {
                 assert_eq!(*table_id, 111);
@@ -340,7 +340,7 @@ mod test {
     fn test_update_rows_v2() {
         let input = include_bytes!("../../events/5.7/31_update_rows_v2/log.bin");
         let mut factory = EventFactory::new(false);
-        let (remain, output) = factory.parser_bytes(input, &EventReaderOption::default()).unwrap();
+        let (_remain, output) = factory.parser_bytes(input, &EventReaderOption::default()).unwrap();
         let update_row = output.get(5).unwrap();
         let abc = "abc".to_string();
         let xd = "xd".to_string();
@@ -400,7 +400,7 @@ mod test {
             DeleteRows(DeleteRowsEvent {
                 table_id,
                 columns_number,
-                rows,
+                rows: _,
                 ..
             }) => {
                 assert_eq!(*table_id, 112);

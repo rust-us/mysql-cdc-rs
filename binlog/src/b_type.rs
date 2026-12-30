@@ -212,7 +212,7 @@ impl From<u8> for LogEventType {
             0x10 => LogEventType::XID_EVENT,           // 16
             0x11 => LogEventType::BEGIN_LOAD_QUERY_EVENT,      // 17
             0x12 => LogEventType::EXECUTE_LOAD_QUERY_EVENT,    // 18
-            /// ROW EVENT之前产生，为的是对ROW EVENT解析提供依据。
+            // ROW EVENT之前产生，为的是对ROW EVENT解析提供依据。
             0x13 => LogEventType::TABLE_MAP_EVENT,     // 19
             0x14 => LogEventType::PRE_GA_WRITE_ROWS_EVENT,
             0x15 => LogEventType::PRE_GA_UPDATE_ROWS_EVENT,

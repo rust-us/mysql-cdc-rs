@@ -6,7 +6,6 @@ use std::thread;
 use std::time::{Duration, Instant};
 use serde::Serialize;
 use tracing::{debug, error, info, instrument};
-use binlog::binlog_server::BinlogServer;
 use binlog::events::binlog_event::BinlogEvent;
 use binlog::events::log_context::ILogContext;
 use binlog::events::log_position::LogFilePosition;
@@ -109,7 +108,7 @@ impl Server for BinlogSubscribe {
         Ok(())
     }
 
-    async fn shutdown(&mut self, graceful: bool) -> CResult<()> {
+    async fn shutdown(&mut self, _graceful: bool) -> CResult<()> {
         println!("BinlogSubscribe shutdown");
 
         Ok(())
@@ -388,7 +387,7 @@ impl BinlogSubscribe {
         println!("BinlogSubscribe start");
 
         match self.conn.as_mut().unwrap().try_connect() {
-            Ok(rs) => {
+            Ok(_rs) => {
                 debug!("服务启动成功。尝试连接成功！！！");
             }
             Err(err) => {

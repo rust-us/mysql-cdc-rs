@@ -6,8 +6,7 @@ use crate::events::event_header::Header;
 
 use crate::b_type::LogEventType::*;
 use crate::b_type::{LogEventType, C_ENUM_END_EVENT};
-use crate::events::checksum_type::{ChecksumType, BINLOG_CHECKSUM_ALG_DESC_LEN, ST_COMMON_PAYLOAD_CHECKSUM_LEN, BINLOG_CHECKSUM_ALG_UNDEF};
-use crate::events::binlog_event::BinlogEvent::*;
+use crate::events::checksum_type::{ChecksumType, BINLOG_CHECKSUM_ALG_DESC_LEN, ST_COMMON_PAYLOAD_CHECKSUM_LEN};
 use crate::events::declare::log_event::*;
 use crate::utils::extract_string;
 use serde::Serialize;
@@ -15,7 +14,7 @@ use tracing::error;
 use common::err::decode_error::ReError;
 use crate::decoder::table_cache_manager::TableCacheManager;
 use crate::events::event_raw::HeaderRef;
-use crate::events::log_context::{ILogContext, LogContext, LogContextRef};
+use crate::events::log_context::LogContextRef;
 use crate::events::protocol::table_map_event::TableMapEvent;
 use crate::events::protocol::v4::start_v3_event::*;
 
@@ -26,7 +25,7 @@ pub const LOG_EVENT_TYPES: usize = (C_ENUM_END_EVENT - 1) as usize;
 
 /// 除了checksum_alg、checksum 之外的 payload 大小： (2 + 50 + 4)
 pub const ST_COMMON_PAYLOAD_WITHOUT_CHECKSUM_LEN: u8 =
-    (ST_SERVER_VER_OFFSET + ST_SERVER_VER_LEN + 4);
+    ST_SERVER_VER_OFFSET + ST_SERVER_VER_LEN + 4;
 pub const ST_COMMON_HEADER_LEN_OFFSET: u8 = ST_COMMON_PAYLOAD_WITHOUT_CHECKSUM_LEN;
 // pub const ST_COMMON_HEADER_LEN_OFFSET: isize =  (ST_SERVER_VER_OFFSET + ST_SERVER_VER_LEN + 4);
 
@@ -39,9 +38,9 @@ pub const LOG_EVENT_MINIMAL_HEADER_LEN: u8 = 19;
 /// event-specific post-header sizes
 ///////////////////////////////////////////
 pub const STOP_HEADER_LEN: u8 = 0;
-pub const LOAD_HEADER_LEN: u8 = (4 + 4 + 4 + 1 + 1 + 4);
+pub const LOAD_HEADER_LEN: u8 = 4 + 4 + 4 + 1 + 1 + 4;
 pub const SLAVE_HEADER_LEN: u8 = 0;
-pub const START_V3_HEADER_LEN: u8 = (2 + ST_SERVER_VER_LEN + 4);
+pub const START_V3_HEADER_LEN: u8 = 2 + ST_SERVER_VER_LEN + 4;
 pub const ROTATE_HEADER_LEN: u8 = 8;
 pub const INTVAR_HEADER_LEN: u8 = 0;
 pub const CREATE_FILE_HEADER_LEN: u8 = 4;
@@ -51,15 +50,15 @@ pub const DELETE_FILE_HEADER_LEN: u8 = 4;
 pub const NEW_LOAD_HEADER_LEN: u8 = LOAD_HEADER_LEN;
 pub const RAND_HEADER_LEN: u8 = 0;
 pub const USER_VAR_HEADER_LEN: u8 = 0;
-pub const FORMAT_DESCRIPTION_HEADER_LEN: u8 = (START_V3_HEADER_LEN + 1 + LOG_EVENT_TYPES as u8);
+pub const FORMAT_DESCRIPTION_HEADER_LEN: u8 = START_V3_HEADER_LEN + 1 + LOG_EVENT_TYPES as u8;
 pub const XID_HEADER_LEN: u8 = 0;
 pub const BEGIN_LOAD_QUERY_HEADER_LEN: u8 = APPEND_BLOCK_HEADER_LEN;
 
 pub const ROWS_HEADER_LEN_V1: u8 = 8;
 pub const TABLE_MAP_HEADER_LEN: u8 = 8;
-pub const EXECUTE_LOAD_QUERY_EXTRA_HEADER_LEN: u8 = (4 + 4 + 4 + 1);
+pub const EXECUTE_LOAD_QUERY_EXTRA_HEADER_LEN: u8 = 4 + 4 + 4 + 1;
 pub const EXECUTE_LOAD_QUERY_HEADER_LEN: u8 =
-    (QUERY_HEADER_LEN + EXECUTE_LOAD_QUERY_EXTRA_HEADER_LEN);
+    QUERY_HEADER_LEN + EXECUTE_LOAD_QUERY_EXTRA_HEADER_LEN;
 pub const INCIDENT_HEADER_LEN: u8 = 2;
 pub const HEARTBEAT_HEADER_LEN: u8 = 0;
 pub const IGNORABLE_HEADER_LEN: u8 = 0;
@@ -203,11 +202,11 @@ impl FormatDescriptionEvent {
 
     pub fn declare(binlog_version: u16) -> Self {
         let mut server_version: String = String::default();
-        let mut common_header_len: u8 = LOG_EVENT_HEADER_LEN;
-        let mut number_of_event_types: u32 = LOG_EVENT_TYPES as u32;
+        let common_header_len: u8;
+        let number_of_event_types: u32;
         let mut post_header_len = vec![0; LogEventType::ENUM_END_EVENT.as_val()];
 
-        let mut create_timestamp: u32 = 0;
+        let create_timestamp: u32 = 0;
 
         match binlog_version {
             4 => {
@@ -405,9 +404,9 @@ impl LogEvent for FormatDescriptionEvent {
     fn parse(
         cursor: &mut Cursor<&[u8]>,
         header: HeaderRef,
-        context: LogContextRef,
-        table_map: Option<&HashMap<u64, TableMapEvent>>,
-        table_cache_manager: Option<&TableCacheManager>,
+        _context: LogContextRef,
+        _table_map: Option<&HashMap<u64, TableMapEvent>>,
+        _table_cache_manager: Option<&TableCacheManager>,
     ) -> Result<FormatDescriptionEvent, ReError> {
         // let declare: FormatDescriptionDeclare = context.get_format_description().get_declare();
         let declare: FormatDescriptionDeclare = FormatDescriptionDeclare::new(4);
@@ -440,7 +439,6 @@ impl LogEvent for FormatDescriptionEvent {
             post_header_len[i] = cursor.read_u8()?;
         }
 
-        let mut checksum_alg = BINLOG_CHECKSUM_ALG_UNDEF;
         let mut checksum_type = ChecksumType::None;
         let split_server_version = server_version_split_with_dot(server_version.clone());
         if version_product(split_server_version) >= *CHECK_SUM_VERSION_PRODUCT {
@@ -451,7 +449,7 @@ impl LogEvent for FormatDescriptionEvent {
                 - ST_COMMON_PAYLOAD_CHECKSUM_LEN as u32)
                 as u64);
 
-            checksum_alg = cursor.read_u8()?;
+            let checksum_alg = cursor.read_u8()?;
             checksum_type = ChecksumType::from_code(checksum_alg).unwrap();
 
             cursor.set_position(current_pos);
@@ -497,7 +495,7 @@ fn server_version_split_with_dot(server_version: String) -> Vec<u8> {
         }
 
         if j > 0 {
-            let (number_part, last) = v.split_at(j);
+            let (number_part, _last) = v.split_at(j);
             let _v = number_part.parse::<u8>().unwrap();
             split[i] = _v;
         } else {

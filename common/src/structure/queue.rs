@@ -1,6 +1,6 @@
 use std::collections::VecDeque;
 use std::fmt::Debug;
-use std::sync::{Arc, Mutex, RwLock};
+use std::sync::{Arc, Mutex};
 use tracing::instrument;
 
 pub trait Queue<T> {
@@ -112,7 +112,7 @@ mod tests {
 
     #[test]
     fn test_pop() {
-        let mut queue: QueueImpl<i32> = QueueImpl::new();
+        let queue: QueueImpl<i32> = QueueImpl::new();
         for i in 0..100 {
             queue.push(i);
         }

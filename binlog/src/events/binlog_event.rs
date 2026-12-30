@@ -1,10 +1,9 @@
 use crate::events::event_header::Header;
 use crate::events::{
-    query, DupHandlingFlags, EmptyFlags, IncidentEventType, OptFlags, UserVarType,
+    query, DupHandlingFlags, EmptyFlags, IncidentEventType, OptFlags,
 };
 
 use crate::events::declare::log_event::LogEvent;
-use crate::events::declare::rows_log_event::RowsLogEvent;
 use crate::events::protocol::delete_rows_v12_event::DeleteRowsEvent;
 use crate::events::protocol::format_description_log_event::FormatDescriptionEvent;
 use crate::alias::mysql::events::previous_gtids_event::PreviousGtidsLogEvent;
@@ -404,7 +403,7 @@ impl BinlogEvent {
     /// Check if this event affects table structure
     pub fn is_ddl_event(&self) -> bool {
         match self {
-            BinlogEvent::Query(query_event) => {
+            BinlogEvent::Query(_query_event) => {
                 // This would need to be implemented based on the query content
                 // For now, we assume all query events could be DDL
                 true

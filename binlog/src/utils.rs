@@ -1,6 +1,5 @@
 #![allow(dead_code)]
 
-use std::error::Error;
 use std::io;
 use std::io::{BufRead, Cursor, Read};
 use byteorder::{LittleEndian, ReadBytesExt};
@@ -111,7 +110,7 @@ pub fn read_string(cursor: &mut Cursor<&[u8]>, size: usize) -> Result<String, Re
 pub fn read_len_enc_str_with_cursor_allow_null(cursor: &mut Cursor<&[u8]>) -> Result<Option<String>, ReError> {
     let first_byte = cursor.read_u8()?;
 
-    let mut length = 0u64;
+    let length: u64;
     // 0 -- 250
     if first_byte < 0xFB {
         length = first_byte as u64;
@@ -197,7 +196,7 @@ pub fn read_bitmap_little_endian_bits(cursor: &mut Cursor<&[u8]>, bits_number: u
             if index == bits_number {
                 break;
             }
-            result[index] = (flag & (1 << y));
+            result[index] = flag & (1 << y);
         }
     }
 

@@ -6,7 +6,7 @@ use crate::wss::strategy::WSSStrategy;
 pub struct IgnoreStrategyEvent {}
 
 impl WSSStrategy for IgnoreStrategyEvent {
-    fn action(&mut self, rt: Arc<Runtime>) -> WResult<Option<String>> {
+    fn action(&mut self, _rt: Arc<Runtime>) -> WResult<Option<String>> {
         Ok(Some("Success[I]".to_string()))
     }
 

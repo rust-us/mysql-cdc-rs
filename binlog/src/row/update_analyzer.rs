@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 use common::err::decode_error::ReError;
-use crate::row::row_data::{UpdateRowData, UpdateDifference, FieldChange, IncrementalUpdate};
+use crate::row::row_data::{UpdateRowData, FieldChange, IncrementalUpdate};
 use crate::events::protocol::table_map_event::TableMapEvent;
 
 /// Analyzer for update row data with advanced difference detection capabilities
@@ -138,7 +138,7 @@ impl UpdateAnalyzer {
     pub fn analyze_single_update(
         &mut self,
         update: &mut UpdateRowData,
-        table_map: &TableMapEvent,
+        _table_map: &TableMapEvent,
     ) -> Result<SingleUpdateAnalysis, ReError> {
         let start_time = std::time::Instant::now();
 

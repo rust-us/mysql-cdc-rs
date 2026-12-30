@@ -337,7 +337,7 @@ impl RowParsingStats {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::io::Cursor;
+    
 
     #[test]
     fn test_zero_copy_bitmap() {
@@ -441,7 +441,7 @@ mod tests {
 
     #[test]
     fn test_optimized_row_parser() {
-        let mut parser = OptimizedRowParser::new();
+        let parser = OptimizedRowParser::new();
         
         // Test that parser can be created and reused
         assert_eq!(parser.row_buffer.len(), 0);

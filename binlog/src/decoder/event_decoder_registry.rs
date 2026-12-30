@@ -2,7 +2,6 @@ use std::collections::HashMap;
 use std::sync::{Arc, RwLock};
 use std::io::Cursor;
 use common::err::decode_error::{ReError, ErrorContext};
-use crate::b_type::LogEventType;
 use crate::events::binlog_event::BinlogEvent;
 use crate::events::event_raw::HeaderRef;
 use crate::events::log_context::LogContextRef;
@@ -64,6 +63,7 @@ struct DecoderEntry {
 #[derive(Debug)]
 pub struct EventDecoderRegistry {
     decoders: RwLock<HashMap<u8, Vec<DecoderEntry>>>,
+    #[allow(dead_code)]
     default_decoder: Option<Box<dyn EventDecoder>>,
 }
 

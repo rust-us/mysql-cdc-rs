@@ -23,7 +23,6 @@ path = "src/client.rs"
 common = { workspace = true }
 connection = { workspace = true }
 binlog = { workspace = true }
-binlog_cli = { workspace = true }
 
 env_logger.workspace = true
 futures-util = { workspace = true, features = ["sink"] }
@@ -42,11 +41,8 @@ uuid = { workspace = true }
 actix-web = { version = "4.8.0"}
 actix = "0.13"
 actix-codec = "0.5"
-actix-cors = "0.7"
 actix-files = "0.6.6"
 actix-http = "3.8.0"
-actix-session = "0.9"
 actix-utils = "3"
 actix-web-actors = "4.3.0"
-actix-ws = "0.2.5"
 awc = "3.2"

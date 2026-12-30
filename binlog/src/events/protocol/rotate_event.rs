@@ -59,8 +59,8 @@ impl LogEvent for RotateEvent {
         cursor: &mut Cursor<&[u8]>,
         header: HeaderRef,
         context: LogContextRef,
-        table_map: Option<&HashMap<u64, TableMapEvent>>,
-        table_cache_manager: Option<&TableCacheManager>,
+        _table_map: Option<&HashMap<u64, TableMapEvent>>,
+        _table_cache_manager: Option<&TableCacheManager>,
     ) -> Result<RotateEvent, ReError> where Self: Sized {
         let _context = context.borrow();
         let post_header_len = _context

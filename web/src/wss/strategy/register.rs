@@ -13,7 +13,7 @@ pub struct StartBinlogStrategyEvent {
 }
 
 impl WSSStrategy for StartBinlogStrategyEvent {
-    fn action(&mut self, rt: Arc<Runtime>) -> WResult<Option<String>> {
+    fn action(&mut self, _rt: Arc<Runtime>) -> WResult<Option<String>> {
         // // 使用 tokio::spawn 并发执行异步任务
         // rt.block_on(self.session.lock().unwrap().start());
         tokio::runtime::Builder::new_multi_thread()
@@ -21,8 +21,8 @@ impl WSSStrategy for StartBinlogStrategyEvent {
             .enable_all()
             .build().unwrap()
             .block_on(async {
-                let mut session_lock = self.session.lock(); // 对于 RwLock，使用 try_lock 或 lock 并处理 Result
-                session_lock.unwrap().start().await; // start() 是异步的
+                let session_lock = self.session.lock(); // 对于 RwLock，使用 try_lock 或 lock 并处理 Result
+                let _ = session_lock.unwrap().start().await; // start() 是异步的
             });
 
         Ok(Some("StartBinlog start success".to_string()))

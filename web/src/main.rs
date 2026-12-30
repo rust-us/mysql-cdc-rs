@@ -1,20 +1,20 @@
+#![allow(dead_code)]
+
 mod api;
 mod config;
 mod client;
 mod wss;
 mod web_error;
 
-use actix_web::{web, App, HttpServer, Error, Responder, HttpResponse, middleware, HttpRequest};
-use actix::{Actor, Addr, StreamHandler};
+use actix_web::{web, App, HttpServer, Error, HttpResponse, middleware, HttpRequest};
 use actix_files::Files;
-use actix_web_actors::ws;
 use actix_web_actors::ws::WsResponseBuilder;
 use common::time_util::now_str;
 use common::uuid::uuid_timestamp;
 
 use crate::api::default::{data, index, favicon, get_static_dir};
 use crate::config::constant::CFG;
-use crate::wss::server::{MyWebSocket, SendMessage, WsContext};
+use crate::wss::server::{MyWebSocket, WsContext};
 use crate::wss::session_manager::SessionManager;
 
 /// WebSocket handshake and start `MyWebSocket` actor.

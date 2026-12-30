@@ -17,7 +17,7 @@ pub trait CustomTypeDecoder: Send + Sync {
     fn decoder_info(&self) -> CustomDecoderInfo;
     
     /// Validate custom type data before decoding
-    fn validate_custom_data(&self, data: &[u8], type_info: &CustomTypeInfo) -> Result<(), ReError> {
+    fn validate_custom_data(&self, _data: &[u8], _type_info: &CustomTypeInfo) -> Result<(), ReError> {
         // Default implementation - no validation
         Ok(())
     }
@@ -155,7 +155,7 @@ impl CustomTypeRegistry {
     /// Register a custom type decoder
     pub fn register_custom_decoder(&mut self, decoder: Box<dyn CustomTypeDecoder>) -> Result<(), ReError> {
         let supported_types = decoder.supported_types();
-        let decoder_info = decoder.decoder_info();
+        let _decoder_info = decoder.decoder_info();
 
         for type_name in &supported_types {
             if self.decoders.contains_key(type_name) {

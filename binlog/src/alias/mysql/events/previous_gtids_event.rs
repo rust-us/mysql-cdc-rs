@@ -51,8 +51,8 @@ impl LogEvent for PreviousGtidsLogEvent {
     }
 
     fn parse(cursor: &mut Cursor<&[u8]>, header: HeaderRef,
-             context: LogContextRef, table_map: Option<&HashMap<u64, TableMapEvent>>,
-             table_cache_manager: Option<&TableCacheManager>,) -> Result<Self, ReError> where Self: Sized {
+             _context: LogContextRef, _table_map: Option<&HashMap<u64, TableMapEvent>>,
+             _table_cache_manager: Option<&TableCacheManager>,) -> Result<Self, ReError> where Self: Sized {
         let uuid_set_number = cursor.read_u64::<LittleEndian>()?;
 
         //     let gtid_sets_len = header.borrow().event_length

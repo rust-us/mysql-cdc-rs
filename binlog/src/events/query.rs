@@ -5,15 +5,15 @@ use nom::{
     combinator::map,
     multi::many_m_n,
     number::complete::{le_u16, le_u32, le_u64, le_u8},
-    sequence::tuple, IResult, Parser
+    sequence::tuple, IResult
 };
 use nom::number::complete::le_u24;
 use serde::Serialize;
 use tracing::error;
 use common::err::decode_error::ReError;
-use crate::events::protocol::query_event::{MAX_DBS_IN_EVENT_MTS, OVER_MAX_DBS_IN_EVENT_MTS};
+use crate::events::protocol::query_event::MAX_DBS_IN_EVENT_MTS;
 
-use crate::utils::{read_variable_len_string, extract_string, pu32, read_null_term_string, read_null_term_string_with_cursor};
+use crate::utils::{read_variable_len_string, extract_string, read_null_term_string, read_null_term_string_with_cursor};
 
 /// 状态的类型. not more than 256 values (1 byte).
 #[derive(Debug, Serialize, PartialEq, Eq, Clone)]
@@ -259,15 +259,14 @@ pub fn parse_status_var<'a>(input: &'a [u8]) -> IResult<&'a [u8], QueryStatusVar
             Ok((i, QueryStatusVar::Q_INVOKERS(user, host)))
         }
         0x0c => { // Q_UPDATED_DB_NAMES => 12
-            let (i, mut mts_accessed_dbs) = le_u8(i)?;
+            let (i, mts_accessed_dbs) = le_u8(i)?;
 
-            /**
+            /*
              * Notice, the following check is positive also in case
              * of the master's MAX_DBS_IN_EVENT_MTS > the slave's
              * one and the event contains e.g the master's MAX_DBS_IN_EVENT_MTS db:s.
              */
             if mts_accessed_dbs > MAX_DBS_IN_EVENT_MTS as u8 {
-                mts_accessed_dbs = OVER_MAX_DBS_IN_EVENT_MTS as u8;
                 return Ok((i, QueryStatusVar::Q_UPDATED_DB_NAMES(Vec::with_capacity(0))));
             }
 
@@ -286,7 +285,7 @@ pub fn parse_status_var<'a>(input: &'a [u8]) -> IResult<&'a [u8], QueryStatusVar
             Ok((i, QueryStatusVar::Q_EXPLICIT_DEFAULTS_FOR_TIMESTAMP(explicit_defaults_for_timestamp)))
         },
         0x11 => { // Q_DDL_LOGGED_WITH_XID => 17
-            /// ddl_xid is BigInteger
+            // ddl_xid is BigInteger
             let (i, ddl_xid) = le_u64(i)?;
             Ok((i, QueryStatusVar::Q_DDL_LOGGED_WITH_XID(ddl_xid)))
         },
@@ -315,7 +314,7 @@ pub fn parse_status_var<'a>(input: &'a [u8]) -> IResult<&'a [u8], QueryStatusVar
             //     // Q_WSREP_SKIP_READONLY_CHECKS *start++ = 1;
             //     let (i, _) = le_u8(i)?;
             // } else {
-            let (i, when_sec_part) = le_u24(i)?;
+            let (i, _when_sec_part) = le_u24(i)?;
             // }
             Ok((i, QueryStatusVar::Q_WSREP_SKIP_READONLY_CHECKS))
         },
@@ -417,20 +416,19 @@ pub fn parse_status_var_cursor(raw_vars: &mut Cursor<&[u8]>) -> Result<QueryStat
             Ok(QueryStatusVar::Q_INVOKERS(user, host))
         }
         0x0c => { // Q_UPDATED_DB_NAMES => 12
-            let mut mts_accessed_dbs = raw_vars.read_u8()?;
+            let mts_accessed_dbs = raw_vars.read_u8()?;
 
-            /**
+            /*
              * Notice, the following check is positive also in case
              * of the master's MAX_DBS_IN_EVENT_MTS > the slave's
              * one and the event contains e.g the master's MAX_DBS_IN_EVENT_MTS db:s.
              */
             if mts_accessed_dbs > MAX_DBS_IN_EVENT_MTS as u8 {
-                mts_accessed_dbs = OVER_MAX_DBS_IN_EVENT_MTS as u8;
                 return Ok(QueryStatusVar::Q_UPDATED_DB_NAMES(Vec::with_capacity(0)));
             }
 
             let mut mts_accessed_db_names = Vec::<String>::new();
-            for count in 0..mts_accessed_dbs as usize {
+            for _count in 0..mts_accessed_dbs as usize {
                 let rs = read_null_term_string_with_cursor(raw_vars);
                 mts_accessed_db_names.push(rs.unwrap());
             }
@@ -448,7 +446,7 @@ pub fn parse_status_var_cursor(raw_vars: &mut Cursor<&[u8]>) -> Result<QueryStat
             Ok(QueryStatusVar::Q_EXPLICIT_DEFAULTS_FOR_TIMESTAMP(explicit_defaults_for_timestamp))
         },
         0x11 => { // Q_DDL_LOGGED_WITH_XID => 17
-            /// ddl_xid is BigInteger
+            // ddl_xid is BigInteger
             let ddl_xid = raw_vars.read_u64::<LittleEndian>()?;
             Ok(QueryStatusVar::Q_DDL_LOGGED_WITH_XID(ddl_xid))
         },
@@ -477,7 +475,7 @@ pub fn parse_status_var_cursor(raw_vars: &mut Cursor<&[u8]>) -> Result<QueryStat
             //     // Q_WSREP_SKIP_READONLY_CHECKS *start++ = 1;
             //     let (i, _) = le_u8(i)?;
             // } else {
-            let when_sec_part = raw_vars.read_u24::<LittleEndian>()?;
+            let _when_sec_part = raw_vars.read_u24::<LittleEndian>()?;
             // }
             Ok(QueryStatusVar::Q_WSREP_SKIP_READONLY_CHECKS)
         },

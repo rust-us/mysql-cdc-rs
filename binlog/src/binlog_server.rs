@@ -40,7 +40,7 @@ impl Server for BinlogServer {
         Ok(())
     }
 
-    async fn shutdown(&mut self, graceful: bool) -> Result<(), ReError> {
+    async fn shutdown(&mut self, _graceful: bool) -> Result<(), ReError> {
         println!("BinlogServer shutdown");
 
         Ok(())

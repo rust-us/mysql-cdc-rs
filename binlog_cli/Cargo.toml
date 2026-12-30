@@ -28,4 +28,5 @@ serde_json = { workspace = true }
 pretty-duration = { workspace = true }
 byte-unit = { workspace = true }
 
-[build-dependencies]
+[lints.cargo]
+non_kebab_case_bins = "allow"

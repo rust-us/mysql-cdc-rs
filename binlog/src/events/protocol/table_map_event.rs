@@ -295,8 +295,8 @@ impl TableMapEvent {
                 }
 
                 // 2 bytes big endian
-                /// log_event.h : The first byte is always MYSQL_TYPE_VAR_STRING (i.e., 253). The second byte is the
-                /// field size, i.e., the number of bytes in the representation of size of the string: 3 or 4.
+                // log_event.h : The first byte is always MYSQL_TYPE_VAR_STRING (i.e., 253). The second byte is the
+                // field size, i.e., the number of bytes in the representation of size of the string: 3 or 4.
                 SrcColumnType::Enum | SrcColumnType::Set => {
                     /*
                      * log_event.h : The first byte is always
@@ -374,7 +374,7 @@ impl TableMapEvent {
     }
 }
 
-pub fn get_real_type(type_: u8, meta: u16) -> u8 {
+pub fn get_real_type(_type_: u8, _meta: u16) -> u8 {
     todo!()
 }
 
@@ -481,11 +481,11 @@ impl LogEvent for TableMapEvent {
         cursor: &mut Cursor<&[u8]>,
         header: HeaderRef,
         context: LogContextRef,
-        table_map: Option<&HashMap<u64, TableMapEvent>>,
+        _table_map: Option<&HashMap<u64, TableMapEvent>>,
         table_cache_manager: Option<&TableCacheManager>,) -> Result<Self, ReError> where Self: Sized {
 
-        let common_header_len = context.borrow().get_format_description().common_header_len;
-        let query_post_header_len = context.borrow()
+        let _common_header_len = context.borrow().get_format_description().common_header_len;
+        let _query_post_header_len = context.borrow()
             .get_format_description()
             .get_post_header_len(header.borrow_mut().get_event_type() as usize);
 
@@ -547,7 +547,7 @@ impl LogEvent for TableMapEvent {
         let ref_len = cursor.get_ref().len();
         if position + 4 < ref_len {
             // Table metadata is supported in MySQL 5.6+ and MariaDB 10.5+.
-            /// After null_bits field, there are some new fields for extra metadata.
+            // After null_bits field, there are some new fields for extra metadata.
             let shard_column_info_maps = Arc::new(Mutex::new(&mut column_info_maps));
 
             let mut extra_metadata_vec = vec![0u8; (ref_len - position - 4) as usize];

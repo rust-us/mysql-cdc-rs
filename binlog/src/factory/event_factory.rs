@@ -1,17 +1,13 @@
 use std::cell::RefCell;
-use std::ops::Deref;
 use std::rc::Rc;
-use bytes::Buf;
-use tracing::{debug, instrument};
+use tracing::debug;
 use common::binlog::PAYLOAD_BUFFER_SIZE;
 use common::err::decode_error::{ReError};
 use crate::alias::mysql::gtid::gtid_set::GtidSet;
 use crate::decoder::binlog_decoder::BinlogReader;
 use crate::decoder::bytes_binlog_reader::BytesBinlogReader;
 
-use crate::decoder::event_decoder::{LogEventDecoder};
 use crate::events::binlog_event::BinlogEvent;
-use crate::events::event_raw::EventRaw;
 use crate::events::log_context::{ILogContext, LogContext, LogContextRef};
 use crate::events::log_position::LogFilePosition;
 
@@ -117,7 +113,7 @@ impl IEventFactory for EventFactory {
                         break;
                     }
                 },
-                Err(e) => {
+                Err(_e) => {
                     println!("iter get error");
 
                     // todo
@@ -154,7 +150,7 @@ impl EventFactory {
         }
     }
 
-    fn print_env(options: &EventReaderOption) {
+    fn print_env(_options: &EventReaderOption) {
 
     }
 }

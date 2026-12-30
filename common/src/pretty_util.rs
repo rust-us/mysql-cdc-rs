@@ -2,7 +2,7 @@ use std::fmt::Debug;
 use std::time::Duration;
 use byte_unit::{Byte, UnitType};
 use mysql_common::serde_json;
-use pretty_duration::{pretty_duration, PrettyDurationOptions, PrettyDurationOutputFormat};
+use pretty_duration::pretty_duration;
 use serde::Serialize;
 use crate::config::load_style::Format;
 
@@ -39,7 +39,7 @@ pub fn to_string_pretty<T: Sized + Serialize + Debug>(f: &Format, val: &T) -> St
                 Ok(v) => {
                     v
                 },
-                Err(e) => {
+                Err(_e) => {
                     format!("to_string_pretty Json error:{:?}", val)
                 }
             }
@@ -51,7 +51,7 @@ pub fn to_string_pretty<T: Sized + Serialize + Debug>(f: &Format, val: &T) -> St
                 Ok(v) => {
                     v
                 },
-                Err(e) => {
+                Err(_e) => {
                     format!("to_string_pretty Yaml error:{:?}", val)
                 }
             }

@@ -1,6 +1,5 @@
 use std::cell::RefCell;
 use std::rc::Rc;
-use bytes::Buf;
 use common::err::decode_error::{Needed, ReError};
 use common::err::decode_error::ReError::Incomplete;
 use crate::events::event_header::Header;
@@ -12,7 +11,6 @@ pub type HeaderRef = Rc<RefCell<Header>>;
 ///  Event Data
 /////////////////////////////////////
 #[derive(Debug, Clone)]
-#[cfg_attr(feature = "serde", serde::Serialize, serde::DeSerialize)]
 pub struct EventRaw {
     pub header: HeaderRef,
 
@@ -99,7 +97,7 @@ impl EventRaw {
     }
 
     /// 不提前计算crc的popup
-    fn popup(bytes: &[u8], header_len: usize, context: LogContextRef, idx: i32) -> Result<(Vec<u8>, EventRaw), ReError> {
+    fn popup(bytes: &[u8], header_len: usize, context: LogContextRef, _idx: i32) -> Result<(Vec<u8>, EventRaw), ReError> {
         let header_bytes = &bytes[0..header_len];
         // if idx == 8 {
         //     println!("{:?}", header_bytes.clone());

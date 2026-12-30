@@ -213,7 +213,7 @@ pub fn collapse_intervals(intervals: &mut Vec<Interval>) {
         let right_start = intervals[index + 1].get_start();
         let right_end = intervals[index + 1].get_end();
 
-        let mut left = &mut intervals[index];
+        let left = &mut intervals[index];
         if left.get_end() + 1 == right_start {
             left.set_end(right_end);
             intervals.remove(index + 1);

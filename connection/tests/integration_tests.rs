@@ -1,5 +1,6 @@
+use std::env;
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use connection::conn::connection::{Connection, IConnection};
 use connection::conn::connection_options::ConnectionOptions;
@@ -71,27 +72,52 @@ fn default_buffer_size() -> usize {
 /// # 然后运行测试
 /// cargo test --package connection --test integration_tests
 /// ```
-/// 
+///
+/// 也可以通过环境变量控制：
+/// - `CDC_TEST_CONFIG`: 指定配置文件路径(默认 `connection/tests/test-config.toml`)
+/// - `CDC_REQUIRE_MYSQL=1`: 缺少配置或 MySQL 不可用时让测试失败，而不是静默跳过
+///
+
+fn integration_tests_required() -> bool {
+    matches!(
+        env::var("CDC_REQUIRE_MYSQL").as_deref(),
+        Ok("1") | Ok("true") | Ok("TRUE")
+    )
+}
+
+fn config_path() -> PathBuf {
+    env::var("CDC_TEST_CONFIG")
+        .map(PathBuf::from)
+        .unwrap_or_else(|_| PathBuf::from("connection/tests/test-config.toml"))
+}
 
 fn load_test_config() -> Option<TestConfig> {
-    let config_path = Path::new("connection/tests/test-config.toml");
-    if config_path.exists() {
-        match fs::read_to_string(config_path) {
-            Ok(content) => {
-                match toml::from_str::<TestConfig>(&content) {
-                    Ok(config) => {
-                        println!("Loaded test configuration from: {}", config_path.display());
-                        return Some(config);
-                    }
-                    Err(e) => {
-                        println!("Failed to parse test config file: {}", e);
-                        println!("Please check the format of {}", config_path.display());
-                    }
+    let config_path = config_path();
+    if !config_path.exists() {
+        if integration_tests_required() {
+            panic!(
+                "CDC_REQUIRE_MYSQL is set but test config {} does not exist",
+                config_path.display()
+            );
+        }
+        return None;
+    }
+
+    match fs::read_to_string(&config_path) {
+        Ok(content) => {
+            match toml::from_str::<TestConfig>(&content) {
+                Ok(config) => {
+                    println!("Loaded test configuration from: {}", config_path.display());
+                    return Some(config);
+                }
+                Err(e) => {
+                    println!("Failed to parse test config file: {}", e);
+                    println!("Please check the format of {}", config_path.display());
                 }
             }
-            Err(e) => {
-                println!("Failed to read test config file: {}", e);
-            }
+        }
+        Err(e) => {
+            println!("Failed to read test config file: {}", e);
         }
     }
     None
@@ -104,6 +130,9 @@ fn should_run_integration_tests() -> (bool, Option<TestConfig>) {
     }
     
     // 如果没有配置文件，则不运行集成测试
+    if integration_tests_required() {
+        panic!("CDC_REQUIRE_MYSQL is set but no test configuration was loaded");
+    }
     (false, None)
 }
 
@@ -232,12 +261,18 @@ fn test_mysql_binlog_events() {
     let binlog_event_rs = binlog_conn.binlog(buffer_size);
     
     if binlog_event_rs.is_err() {
+        if integration_tests_required() {
+            panic!(
+                "CDC_REQUIRE_MYSQL is set but binlog replication is unavailable: {:?}",
+                binlog_event_rs.err()
+            );
+        }
         println!("Binlog test skipped - this is expected if binlog is not enabled or user lacks REPLICATION privileges");
         println!("Error: {:?}", binlog_event_rs.err());
         return;
     }
 
-    let mut binlog_event = binlog_event_rs.unwrap();
+    let binlog_event = binlog_event_rs.unwrap();
 
     // 尝试读取一些binlog事件
     let mut event_count = 0;
@@ -319,14 +354,21 @@ fn test_binlog_events_detailed() {
     let binlog_event_rs = binlog_conn.binlog(buffer_size);
     
     if binlog_event_rs.is_err() {
+        if integration_tests_required() {
+            panic!(
+                "CDC_REQUIRE_MYSQL is set but binlog replication is unavailable: {:?}",
+                binlog_event_rs.err()
+            );
+        }
         println!("Binlog detailed test skipped - this is expected if binlog is not enabled or user lacks REPLICATION privileges");
         println!("Error: {:?}", binlog_event_rs.err());
         return;
     }
 
-    let mut binlog_event = binlog_event_rs.unwrap();
+    let binlog_event = binlog_event_rs.unwrap();
 
-    for x in binlog_event.get_iter() {
+    // 只处理第一批事件进行测试
+    if let Some(x) = binlog_event.get_iter().next() {
         if x.is_ok() {
             let list = x.unwrap();
 
@@ -343,12 +385,8 @@ fn test_binlog_events_detailed() {
                     println!("event: {:?}", event_type);
                 }
             }
-            
-            // 只处理第一批事件进行测试
-            break;
         } else {
             println!("Error reading binlog events: {:?}", x.err());
-            break;
         }
     }
 }

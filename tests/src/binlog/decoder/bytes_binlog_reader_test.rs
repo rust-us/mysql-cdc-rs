@@ -1,4 +1,5 @@
-use binlog::decoder::binlog_decoder::{BinlogReader};
+
+use binlog::decoder::binlog_decoder::BinlogReader;
 use binlog::decoder::bytes_binlog_reader::BytesBinlogReader;
 use binlog::events::binlog_event::BinlogEvent;
 
@@ -6,7 +7,7 @@ use binlog::events::binlog_event::BinlogEvent;
 fn test_read_events() {
     let input = include_bytes!("../../../events/5.7/15_format_desc/log.bin");
 
-    let (mut reader, context) = BytesBinlogReader::new_without_context(false).unwrap();
+    let (mut reader, _context) = BytesBinlogReader::new_without_context(false).unwrap();
 
     let mut idx = 0;
     let iter = reader.read_events(input);

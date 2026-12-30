@@ -32,7 +32,7 @@ pub struct StreamQueryResult<'a> {
 }
 
 impl StreamQueryResult<'_> {
-    pub(crate) fn new(conn: &mut Connection, columns: Arc<[SrcColumn]>) -> StreamQueryResult {
+    pub(crate) fn new(conn: &mut Connection, columns: Arc<[SrcColumn]>) -> StreamQueryResult<'_> {
         let has_results = columns.len() > 0;
         StreamQueryResult {
             conn,
@@ -213,7 +213,7 @@ fn parse_text_value_by_type(
                 hour: date_time.hour() as u8,
                 minute: date_time.minute() as u8,
                 second: date_time.second() as u8,
-                millis: date_time.timestamp_subsec_millis(),
+                millis: date_time.and_utc().timestamp_subsec_millis(),
             })
         }
         SrcColumnType::Geometry => SrcColumnValue::Blob(ori_value.into_bytes()),
@@ -230,7 +230,7 @@ fn parse_text_value_by_type(
 fn parse_string_to_num<T: FromStr>(value: &String) -> CResult<T> {
     match value.parse::<T>() {
         Ok(num) => Ok(num),
-        Err(err) => Err(ReError::MysqlQueryErr(format!(
+        Err(_err) => Err(ReError::MysqlQueryErr(format!(
             "Can not parse value:{{{value}}} to number"
         ))),
     }
@@ -239,7 +239,7 @@ fn parse_string_to_num<T: FromStr>(value: &String) -> CResult<T> {
 fn parse_timestamp(value: &String) -> CResult<NaiveDateTime> {
     match NaiveDateTime::parse_from_str(value, TIMESTAMP_WITH_MILLS_FORMAT) {
         Ok(time) => Ok(time),
-        Err(err) => Err(ReError::MysqlQueryErr(format!(
+        Err(_err) => Err(ReError::MysqlQueryErr(format!(
             "Can not parse timestamp, value:{{{value}}}, format:{{{TIMESTAMP_WITH_MILLS_FORMAT}}}"
         ))),
     }
@@ -248,7 +248,7 @@ fn parse_timestamp(value: &String) -> CResult<NaiveDateTime> {
 fn parse_date(value: &String) -> CResult<NaiveDate> {
     match NaiveDate::parse_from_str(value, DATE_FORMAT) {
         Ok(time) => Ok(time),
-        Err(err) => Err(ReError::MysqlQueryErr(format!(
+        Err(_err) => Err(ReError::MysqlQueryErr(format!(
             "Can not parse date, value:{{{value}}}, format:{{{DATE_FORMAT}}}"
         ))),
     }
@@ -257,7 +257,7 @@ fn parse_date(value: &String) -> CResult<NaiveDate> {
 fn parse_time(value: &String) -> CResult<NaiveTime> {
     match NaiveTime::parse_from_str(value, TIME_FORMAT_WITH_MILLS_FORMAT) {
         Ok(time) => Ok(time),
-        Err(err) => Err(ReError::MysqlQueryErr(format!(
+        Err(_err) => Err(ReError::MysqlQueryErr(format!(
             "Can not parse time, value:{{{value}}}, format:{{{TIME_FORMAT_WITH_MILLS_FORMAT}}}"
         ))),
     }

@@ -1,4 +1,5 @@
-/// mysql服务器status flag, 握手时获得，ok包更新
+//! mysql服务器status flag, 握手时获得，ok包更新
+#![allow(dead_code)]
 
 /// Is raised when a multi-statement transaction has been started, either explicitly,
 /// by means of BEGIN or COMMIT AND CHAIN, or implicitly, by the first transactional

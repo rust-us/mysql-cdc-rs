@@ -1,5 +1,5 @@
 use std::collections::{HashMap, VecDeque};
-use std::io::{Cursor, ErrorKind, Read, Seek, SeekFrom};
+use std::io::{Cursor, ErrorKind, Read};
 use std::sync::{Arc, RwLock};
 use byteorder::{LittleEndian, ReadBytesExt};
 use bytes::Buf;
@@ -17,7 +17,7 @@ use crate::row::decimal::parse_decimal;
 use crate::row::row_data::{RowData, UpdateRowData};
 use crate::row::rows::{ExtraDataType, RowEventVersion};
 use crate::row::event_handler::RowEventHandlerRegistry;
-use crate::row::performance::{OptimizedRowParser, RowDataPool, RowParsingStats, ZeroCopyBitmap, read_bitmap_zero_copy, count_set_bits_optimized};
+use crate::row::performance::{OptimizedRowParser, RowDataPool, RowParsingStats, read_bitmap_zero_copy};
 use crate::row::monitoring::{RowParsingMonitor, MonitoringConfig};
 use crate::utils::{read_bitmap_little_endian, read_len_enc_num, read_string};
 
@@ -979,7 +979,7 @@ fn parse_extra_data(cursor: &mut Cursor<&[u8]>) -> Result<ExtraData, ReError> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::io::Cursor;
+    
 
     #[test]
     fn test_table_map_cache() {

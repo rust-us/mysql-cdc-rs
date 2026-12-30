@@ -51,12 +51,12 @@ impl LogEvent for StartV3Event {
         cursor: &mut Cursor<&[u8]>,
         header: HeaderRef,
         context: LogContextRef,
-        table_map: Option<&HashMap<u64, TableMapEvent>>,
-        table_cache_manager: Option<&TableCacheManager>,
+        _table_map: Option<&HashMap<u64, TableMapEvent>>,
+        _table_cache_manager: Option<&TableCacheManager>,
     ) -> Result<Self, ReError> {
 
         let _context = context.borrow_mut();
-        let common_header_len = _context.get_format_description().common_header_len;
+        let _common_header_len = _context.get_format_description().common_header_len;
 
         let binlog_version = cursor.read_u16::<LittleEndian>().unwrap();
         let mut server_version = String::new();

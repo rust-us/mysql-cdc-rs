@@ -169,7 +169,7 @@ impl Header {
                event_type: u8, server_id: u32,
                event_length: u32, log_pos: u64,
                flags: u16) -> Self {
-        let flags_attr = EventFlag::from(flags);
+        let _flags_attr = EventFlag::from(flags);
 
         Header::new_with_checksum_alg(log_file_name, when, event_type, server_id,
                                       event_length, log_pos, flags, 0)
@@ -204,7 +204,7 @@ impl Header {
     /// 解析 header
     pub fn parse_v4_header(bytes: &[u8], context: LogContextRef) -> Result<Header, ReError> {
         let mut cursor = Cursor::new(bytes);
-        let mut checksum_alg = 0;
+        let checksum_alg = 0;
 
         let timestamp = cursor.read_u32::<LittleEndian>()?;
         let event_type = cursor.read_u8()?;
@@ -320,8 +320,8 @@ impl Header {
 
 #[cfg(test)]
 mod test {
-    use crate::events::log_context::LogContext;
-    use crate::events::log_position::LogFilePosition;
+    
+    
 
     #[test]
     fn test() {

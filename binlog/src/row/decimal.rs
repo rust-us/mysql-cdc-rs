@@ -8,7 +8,7 @@ const DIGITS_PER_INT: u8 = 9;
 const COMPRESSED_BYTES: [u8; 10] = [0, 1, 1, 2, 2, 3, 3, 4, 4, 4];
 
 pub fn parse_decimal(cursor: &mut Cursor<&[u8]>, metadata: u16) -> Result<String, ReError> {
-    let (length, precision, scale, compressed_integral, compressed_fractional, uncompressed_integral, uncompressed_fractional) =
+    let (length, _precision, scale, compressed_integral, compressed_fractional, uncompressed_integral, uncompressed_fractional) =
                             decimal_fractional(metadata);
 
     // Format
@@ -122,11 +122,11 @@ pub fn get_scale(meta: u16) -> (u8, u8) {
 
 #[cfg(test)]
 mod tests {
-    use byteorder::{LittleEndian, ReadBytesExt};
-    use std::io::Cursor;
-    use nom::combinator::map;
-    use nom::number::complete::le_u8;
-    use crate::row::decimal::{get_meta, get_scale, parse_decimal};
+    
+    
+    
+    
+    use crate::row::decimal::{get_meta, get_scale};
 
     // #[test]
     // fn parse_positive_number() {

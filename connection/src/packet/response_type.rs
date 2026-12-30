@@ -1,3 +1,4 @@
+#[allow(non_snake_case)]
 pub mod ResponseType {
     pub const OK: u8 = 0x00;
     pub const ERROR: u8 = 0xFF;

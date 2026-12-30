@@ -21,7 +21,7 @@ impl OkPacket {
     pub fn parse(packet: &[u8]) -> CResult<Self> {
         let mut cursor = Cursor::new(packet);
 
-        let header = cursor.read_u8()?;
+        let _header = cursor.read_u8()?;
         let mut affected_rows = 0;
         if cursor.has_remaining() {
             affected_rows = read_len_enc_num(&mut cursor)?.1;

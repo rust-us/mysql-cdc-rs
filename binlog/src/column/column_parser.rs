@@ -3,7 +3,6 @@ use std::io::Cursor;
 use std::sync::Arc;
 use std::collections::HashMap;
 use common::err::decode_error::ReError;
-use common::binlog::column::column_type::SrcColumnType;
 use crate::column::column_metadata::ColumnMetadata;
 use crate::column::column_value_unified::ColumnValue;
 use crate::column::type_decoder::{TypeDecoder, TypeDecoderRegistry, ConflictResolutionStrategy};
@@ -246,8 +245,8 @@ impl ColumnParser {
         
         // For each supported type, create an adapter and register it in the type registry
         for type_name in supported_types {
-            if let Some(type_info) = self.custom_registry.get_type_info(&type_name) {
-                if let Some(custom_decoder) = self.custom_registry.get_decoder(&type_name) {
+            if let Some(_type_info) = self.custom_registry.get_type_info(&type_name) {
+                if let Some(_custom_decoder) = self.custom_registry.get_decoder(&type_name) {
                     // Create a new decoder instance for the adapter
                     // Note: This is a simplified approach. In practice, you'd need a way to clone the decoder
                     // or use Arc<dyn CustomTypeDecoder>
@@ -588,6 +587,7 @@ impl Default for ColumnParser {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use common::binlog::column::column_type::SrcColumnType;
 
     #[test]
     fn test_column_parser_creation() {

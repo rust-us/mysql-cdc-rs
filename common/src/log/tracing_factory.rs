@@ -1,14 +1,12 @@
 use std::io;
-use tracing::instrument::WithSubscriber;
+use std::sync::Once;
 use tracing::Level;
 use tracing_appender::rolling;
-use tracing_subscriber::{
-    fmt, layer::SubscriberExt, util::SubscriberInitExt, Registry,
-};
+use tracing_subscriber::fmt;
 use tracing_subscriber::fmt::writer::MakeWriterExt;
 
 /// TracingFactory 是否全局初始化完成
-static mut is_init: bool = false;
+static INIT: Once = Once::new();
 
 #[derive(Debug, Clone, Default)]
 pub struct TracingFactory {
@@ -17,8 +15,6 @@ pub struct TracingFactory {
 
 #[derive(Debug, Clone)]
 pub struct TracingFactoryOptions {
-    debug: bool,
-
     output_type: OutputType,
 
     level: Option<Level>,
@@ -60,54 +56,50 @@ impl TracingFactory {
             }
         };
 
-        unsafe {
-            if !is_init {
-                // Configure a custom event formatter
-                let format = fmt::format()
-                    .pretty()
-                    // display source code file paths
-                    .with_file(true)
-                    // display source code line numbers
-                    .with_line_number(false)
-                    // .with_level(false) // don't include levels in formatted output
-                    .with_target(false) // don't include targets, disable targets
-                    // enable thread id to be emitted
-                    .with_thread_ids(true) // include the thread ID of the current thread
-                    // enabled thread name to be emitted
-                    .with_thread_names(true) // include the name of the current thread
-                    .compact(); // use the `Compact` formatting style.
+        INIT.call_once(|| {
+            // Configure a custom event formatter
+            let format = fmt::format()
+                .pretty()
+                // display source code file paths
+                .with_file(true)
+                // display source code line numbers
+                .with_line_number(false)
+                // .with_level(false) // don't include levels in formatted output
+                .with_target(false) // don't include targets, disable targets
+                // enable thread id to be emitted
+                .with_thread_ids(true) // include the thread ID of the current thread
+                // enabled thread name to be emitted
+                .with_thread_names(true) // include the name of the current thread
+                .compact(); // use the `Compact` formatting style.
 
-                match opts.output_type {
-                    OutputType::STDOUT => {
-                        // let (non_blocking, _guard) = tracing_appender::non_blocking(io::stdout);
+            match &opts.output_type {
+                OutputType::STDOUT => {
+                    // let (non_blocking, _guard) = tracing_appender::non_blocking(io::stdout);
 
-                        let _ = tracing_subscriber::fmt()
-                            .with_max_level(level)
-                            .event_format(format)
-                            .pretty()
-                            // .with_writer(non_blocking)
-                            // sets this to be the default, global collector for this application.
-                            .try_init();
-                    },
-                    OutputType::LOG => {
-                        // debug 模式下，std 与 log 同时输出。 否则只输出 file
-                        let file_appender = rolling::daily(format!("{}/binlog", dir.as_str()), "file.log");
+                    let _ = tracing_subscriber::fmt()
+                        .with_max_level(level)
+                        .event_format(format)
+                        .pretty()
+                        // .with_writer(non_blocking)
+                        // sets this to be the default, global collector for this application.
+                        .try_init();
+                },
+                OutputType::LOG => {
+                    // debug 模式下，std 与 log 同时输出。 否则只输出 file
+                    let file_appender = rolling::daily(format!("{}/binlog", dir.as_str()), "file.log");
 
-                        let merge = file_appender.and(io::stdout);
+                    let merge = file_appender.and(io::stdout);
 
-                        let _ = tracing_subscriber::fmt()
-                            .with_max_level(level)
-                            .event_format(format)
-                            .pretty()
-                            .with_writer(merge)
-                            // sets this to be the default, global collector for this application.
-                            .try_init();
-                    }
-                };
-
-                is_init = true;
-            }
-        }
+                    let _ = tracing_subscriber::fmt()
+                        .with_max_level(level)
+                        .event_format(format)
+                        .pretty()
+                        .with_writer(merge)
+                        // sets this to be the default, global collector for this application.
+                        .try_init();
+                }
+            };
+        });
 
         TracingFactory {
             options: opts.clone(),
@@ -142,7 +134,6 @@ impl TracingFactoryOptions {
         };
 
         TracingFactoryOptions {
-            debug,
             output_type,
             level: Some(level),
             log_dir,
@@ -160,15 +151,12 @@ impl TracingFactoryOptions {
 #[cfg(test)]
 mod test {
     use tracing::{debug, error, info, warn};
-    use crate::log::tracing_factory::{is_init, TracingFactory};
+    use crate::log::tracing_factory::TracingFactory;
 
     #[test]
     fn test() {
-        unsafe { assert!(!is_init); }
         TracingFactory::init_log(true);
-        unsafe { assert!(is_init); }
         TracingFactory::init_log(true);
-        unsafe { assert!(is_init); }
 
         debug!("TracingFactory test: {:?}", "test");
         info!("TracingFactory test: {:?}", "test");

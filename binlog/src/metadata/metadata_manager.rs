@@ -479,8 +479,7 @@ mod tests {
         manager.register_table_map(1, TableMapEvent::default());
         manager.update_gtid(Gtid::new("uuid1".to_string(), 1));
         
-        let sync_stats = manager.get_sync_statistics();
+        let _sync_stats = manager.get_sync_statistics();
         // Sync manager should be tracking operations
-        assert!(sync_stats.resource_count >= 0);
     }
 }

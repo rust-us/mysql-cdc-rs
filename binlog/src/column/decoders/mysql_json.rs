@@ -387,7 +387,6 @@ fn decode_new_decimal(payload: &[u8]) -> Result<String, ReError> {
         let n = DIG2BYTES[frac0x];
         let value = read_be(&digits[offset..offset + n]);
         frac_text.push_str(&format!("{:0width$}", value, width = frac0x));
-        offset += n;
     }
 
     let frac_zero = frac_text.chars().all(|c| c == '0');

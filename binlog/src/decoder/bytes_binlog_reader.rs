@@ -126,6 +126,7 @@ impl BytesBinlogReader {
 }
 
 
+#[allow(dead_code)]
 struct BytesBinlogReaderIterator {
     index: usize,
 

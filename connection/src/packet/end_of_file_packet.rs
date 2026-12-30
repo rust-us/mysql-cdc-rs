@@ -27,7 +27,7 @@ impl EndOfFilePacket {
 
     pub fn is_eof(packet: &[u8]) -> bool {
         // [fe]也可能出现在LengthEncodedInteger，必须检查长度<9确保是EOF
-        if packet.len() <= 0 || packet.len() >= 9 {
+        if packet.is_empty() || packet.len() >= 9 {
             return false;
         }
         packet[0] == ResponseType::END_OF_FILE

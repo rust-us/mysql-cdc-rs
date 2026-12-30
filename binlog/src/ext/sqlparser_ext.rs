@@ -20,12 +20,12 @@ pub fn sqlparser_data_type_from(data_type: DataType) -> Option<(SrcColumnType, /
         DataType::Varbinary(_) |
         DataType::Blob(_) |
         DataType::Bytes(_) => {Some((SrcColumnType::Blob, None))},
-        DataType::Numeric(exactNumber) |
-        DataType::Decimal(exactNumber) |
-        DataType::BigNumeric(exactNumber) |
-        DataType::BigDecimal(exactNumber) |
-        DataType::Dec(exactNumber) => {
-            match exactNumber {
+        DataType::Numeric(exact_number) |
+        DataType::Decimal(exact_number) |
+        DataType::BigNumeric(exact_number) |
+        DataType::BigDecimal(exact_number) |
+        DataType::Dec(exact_number) => {
+            match exact_number {
                 ExactNumberInfo::None => {
                     Some((SrcColumnType::Decimal, None))
                 }

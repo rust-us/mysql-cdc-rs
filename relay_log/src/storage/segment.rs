@@ -41,7 +41,7 @@ const FILE_READ_BUFFER_SIZE: usize = 16 * 1024;
 /// |      ...        |
 /// |=================|
 /// ```
-pub(crate) struct Segment {
+pub struct Segment {
     // 文件信息（文件名、文件路径、文件大小）
     segment_file: SegmentFile,
     // 文件头
@@ -211,6 +211,7 @@ impl Segment {
     }
 
     /// 当前segment字节大小
+    #[allow(dead_code)]
     pub fn current_segment_size(&self) -> u64 {
         self.segment_file.size()
     }
@@ -349,6 +350,7 @@ impl Segment {
     }
 
     /// 删除segment文件
+    #[allow(dead_code)]
     pub fn delete(&self) -> CResult<()> {
         let file_path = self.segment_file.path();
         warn!("===删除segment文件: {:?}", file_path);

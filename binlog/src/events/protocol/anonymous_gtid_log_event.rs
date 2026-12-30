@@ -44,9 +44,9 @@ impl LogEvent for AnonymousGtidLogEvent {
         self.gtid_event.len()
     }
 
-    fn parse(cursor: &mut Cursor<&[u8]>, header: HeaderRef, context: LogContextRef,
-             table_map: Option<&HashMap<u64, TableMapEvent>>,
-             table_cache_manager: Option<&TableCacheManager>,) -> Result<AnonymousGtidLogEvent, ReError> where Self: Sized {
+    fn parse(cursor: &mut Cursor<&[u8]>, header: HeaderRef, _context: LogContextRef,
+             _table_map: Option<&HashMap<u64, TableMapEvent>>,
+             _table_cache_manager: Option<&TableCacheManager>,) -> Result<AnonymousGtidLogEvent, ReError> where Self: Sized {
         let (
             flags,
             source_id,

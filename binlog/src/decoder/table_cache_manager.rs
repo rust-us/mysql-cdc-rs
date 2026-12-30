@@ -16,7 +16,7 @@ impl TableCacheManager {
     /// 刷新缓存的表信息
     pub fn fresh_table_info(&mut self, table_info: &TableInfo) -> bool {
         let table_name = table_info.get_table_name();
-        if table_name.len() <= 0 {
+        if table_name.is_empty() {
             return false;
         }
 

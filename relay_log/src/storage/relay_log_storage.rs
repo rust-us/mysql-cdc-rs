@@ -12,8 +12,10 @@ use crate::storage::storage_entry::StorageEntry;
 /// todo 目标表日志存储
 pub struct RelayLogStorage {
     // 目标库
+    #[allow(dead_code)]
     dst_db_name: String,
     // 目标表
+    #[allow(dead_code)]
     dst_table_name: String,
     // segment管理器
     pub segment_manager: SegmentManager,
@@ -63,11 +65,7 @@ impl EntryRingBuffer {
     }
 
     fn offset(&self, index: u64) -> usize {
-        let mut offset = index as usize % self.entry_buffer_num;
-        if offset < 0 {
-            offset = 0;
-        }
-        offset
+        index as usize % self.entry_buffer_num
     }
 }
 

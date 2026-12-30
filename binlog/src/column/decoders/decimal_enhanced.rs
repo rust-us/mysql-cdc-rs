@@ -18,8 +18,6 @@ impl EnhancedDecimalDecoder {
     fn parse_decimal_binary(&self, cursor: &mut Cursor<&[u8]>, precision: u8, scale: u8) -> Result<String, ReError> {
         // MySQL DECIMAL binary format constants
         const DIG_PER_DEC1: u8 = 9;
-        const DEC1_MAX: u32 = 1_000_000_000;
-        const DECIMAL_POWERS: [u32; 10] = [1, 10, 100, 1_000, 10_000, 100_000, 1_000_000, 10_000_000, 100_000_000, 1_000_000_000];
 
         if precision == 0 {
             return Ok("0".to_string());
@@ -197,9 +195,8 @@ impl EnhancedDecimalDecoder {
     }
 
     /// Parse decimal with arbitrary precision arithmetic
+    #[allow(dead_code)]
     fn parse_with_big_decimal(&self, decimal_str: &str) -> Result<BigDecimal, ReError> {
-        use std::str::FromStr;
-        
         // This would use a big decimal library like rust_decimal or bigdecimal
         // For now, we'll use a simple string representation
         BigDecimal::from_str(decimal_str)

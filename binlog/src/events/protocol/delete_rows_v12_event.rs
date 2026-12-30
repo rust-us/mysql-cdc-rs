@@ -146,7 +146,7 @@ impl LogEvent for DeleteRowsEvent {
         header: HeaderRef,
         context: LogContextRef,
         table_map: Option<&HashMap<u64, TableMapEvent>>,
-        table_cache_manager: Option<&TableCacheManager>,
+        _table_cache_manager: Option<&TableCacheManager>,
     ) -> Result<DeleteRowsEvent, ReError> {
         let _context = context.borrow();
         let post_header_len = _context
@@ -161,7 +161,7 @@ impl LogEvent for DeleteRowsEvent {
 
         // rows_data_cursor
         let _remaining_len = cursor.remaining();
-        let mut _rows_data_vec = vec![0; (_remaining_len - 4)];
+        let mut _rows_data_vec = vec![0; _remaining_len - 4];
         cursor.read_exact(&mut _rows_data_vec)?;
         let mut _rows_data_cursor = Cursor::new(_rows_data_vec.as_slice());
         

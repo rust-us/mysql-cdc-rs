@@ -15,13 +15,13 @@ pub trait TypeDecoder: Send + Sync {
     fn type_name(&self) -> &'static str;
     
     /// Validate that the data length is appropriate for this type
-    fn validate_length(&self, data: &[u8], metadata: &ColumnMetadata) -> Result<(), ReError> {
+    fn validate_length(&self, _data: &[u8], _metadata: &ColumnMetadata) -> Result<(), ReError> {
         // Default implementation - no validation
         Ok(())
     }
     
     /// Get the expected size in bytes for this type (if fixed size)
-    fn expected_size(&self, metadata: &ColumnMetadata) -> Option<usize> {
+    fn expected_size(&self, _metadata: &ColumnMetadata) -> Option<usize> {
         None
     }
 }

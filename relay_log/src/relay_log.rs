@@ -229,7 +229,7 @@ impl RelayRowData {
                     SrcColumnValue::Date(data) => {
                         if let Some(naive_date) = NaiveDate::from_ymd_opt(data.year as i32, data.month as u32, data.day as u32) {
                             if let Some(naive_datetime) = naive_date.and_hms_milli_opt(0, 0, 0, 0) {
-                                Value::Date(naive_datetime.timestamp_millis())
+                                Value::Date(naive_datetime.and_utc().timestamp_millis())
                             } else {
                                 warn!("Date parse error.");
                                 Value::Null
@@ -242,7 +242,7 @@ impl RelayRowData {
                     SrcColumnValue::Time(data) => {
                         if let Some(naive_time) = NaiveTime::from_hms_milli_opt(data.hour as u32, data.minute as u32, data.second as u32, data.millis) {
                             let now_date = Utc::now().date_naive();
-                            Value::Time(NaiveDateTime::new(now_date, naive_time).timestamp_millis())
+                            Value::Time(NaiveDateTime::new(now_date, naive_time).and_utc().timestamp_millis())
                         } else {
                             warn!("Time parse error.");
                             Value::Null
@@ -251,7 +251,7 @@ impl RelayRowData {
                     SrcColumnValue::DateTime(data) => {
                         if let Some(naive_date) = NaiveDate::from_ymd_opt(data.year as i32, data.month as u32, data.day as u32) {
                             if let Some(naive_datetime) = naive_date.and_hms_milli_opt(data.hour as u32, data.minute as u32, data.second as u32, data.millis) {
-                                Value::DateTime(naive_datetime.timestamp_millis())
+                                Value::DateTime(naive_datetime.and_utc().timestamp_millis())
                             } else {
                                 warn!("DateTime parse error.");
                                 Value::Null
@@ -266,13 +266,13 @@ impl RelayRowData {
                     }
 
                     // todo 暂不支持的类型：`Bit`,`Enum`,`Set`
-                    SrcColumnValue::Bit(data) => {
+                    SrcColumnValue::Bit(_data) => {
                         Value::Null
                     }
-                    SrcColumnValue::Enum(data) => {
+                    SrcColumnValue::Enum(_data) => {
                         Value::Null
                     }
-                    SrcColumnValue::Set(data) => {
+                    SrcColumnValue::Set(_data) => {
                         Value::Null
                     }
                 }

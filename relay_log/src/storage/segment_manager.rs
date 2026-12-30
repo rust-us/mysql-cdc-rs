@@ -1,13 +1,11 @@
 use std::cell::RefCell;
 use std::collections::BTreeMap;
-use std::ffi::OsString;
-use std::fmt::{Debug, Display, Formatter};
+use std::fmt::{Debug, Formatter};
 use std::fs;
 use std::path::PathBuf;
 use std::rc::Rc;
 
 use tracing::info;
-use tracing_subscriber::fmt::format;
 
 use common::err::CResult;
 use common::err::decode_error::ReError;
@@ -129,7 +127,7 @@ impl SegmentManager {
         if self.current_segment.borrow().contain_index(index) {
             Ok(Rc::clone(&self.current_segment))
         } else {
-            for (i, s) in &self.segments {
+            for (_i, s) in &self.segments {
                 if s.borrow().contain_index(index) {
                     return Ok(Rc::clone(s));
                 }

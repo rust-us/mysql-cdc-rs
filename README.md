@@ -201,65 +201,73 @@ cargo bench --bench aes_benchmark -- -n "AES Parallel"
 
 ## Quick Start
 
-### Installation
+### Dependencies
 
-Add to your `Cargo.toml`:
+This repository is a Cargo workspace containing the `binlog`, `connection`, `relay_log`, `common` and `binlog_cli` crates. It is not published as a single `mysql-cdc-rs` package. Depend on the member crates by path or git, for example:
 
 ```toml
 [dependencies]
-mysql-cdc-rs = { git = "https://github.com/rust-us/mysql-cdc-rs" }
+binlog = { path = "../mysql-cdc-rs/binlog" }
+common = { path = "../mysql-cdc-rs/common" }
 ```
 
-### Basic Usage
+### Basic Usage (parse a binlog file)
 
 ```rust
-use mysql_cdc_rs::binlog::BinlogParser;
-use mysql_cdc_rs::binlog::ParserConfig;
+use binlog::events::binlog_event::BinlogEvent;
+use binlog::factory::event_factory::{EventFactory, EventReaderOption, IEventFactory};
 
-// Create parser with default configuration
-let config = ParserConfig::default();
-let mut parser = BinlogParser::new(config)?;
+fn main() -> Result<(), common::err::decode_error::ReError> {
+    let input = std::fs::read("mysql-bin.000001")?;
+    let mut factory = EventFactory::new(false);
+    let (_remaining, events) = factory.parser_bytes(&input, &EventReaderOption::default())?;
 
-// Parse binlog file
-let events = parser.parse_file("mysql-bin.000001")?;
-for event in events {
-    match event {
-        BinlogEvent::WriteRows(write_event) => {
-            println!("INSERT: {} rows", write_event.rows.len());
+    for event in events {
+        match event {
+            BinlogEvent::WriteRows(e) => println!("INSERT: {} rows", e.rows.len()),
+            BinlogEvent::UpdateRows(e) => println!("UPDATE: {} rows", e.rows.len()),
+            BinlogEvent::DeleteRows(e) => println!("DELETE: {} rows", e.rows.len()),
+            _ => {}
         }
-        BinlogEvent::UpdateRows(update_event) => {
-            println!("UPDATE: {} rows", update_event.rows.len());
-        }
-        BinlogEvent::DeleteRows(delete_event) => {
-            println!("DELETE: {} rows", delete_event.rows.len());
-        }
-        _ => {}
     }
+    Ok(())
 }
 ```
+
+For live MySQL binlog streaming see [binlog_cli/README.md](binlog_cli/README.md) or use `connection::binlog::binlog_subscribe::BinlogSubscribe` with `relay_log::pipeline::RelayLogPipeline` directly.
 
 ### Advanced Usage with Custom Handlers
 
 ```rust
-use mysql_cdc_rs::binlog::row::RowEventHandler;
+use std::sync::Arc;
+use binlog::events::protocol::table_map_event::TableMapEvent;
+use binlog::row::event_handler::RowEventHandler;
+use binlog::row::parser::RowParser;
+use binlog::row::row_data::RowData;
+use common::err::decode_error::ReError;
 
 struct MyRowHandler;
 
 impl RowEventHandler for MyRowHandler {
-    fn on_row_insert(&self, table: &TableMapEvent, row: &RowData) -> Result<()> {
-        println!("New row inserted in {}.{}", table.database_name, table.table_name);
+    fn on_row_insert(&self, table: &TableMapEvent, row: &RowData) -> Result<(), ReError> {
+        println!("New row inserted in {}.{}: {:?}", table.database_name, table.table_name, row);
         Ok(())
     }
-    
-    fn on_row_update(&self, table: &TableMapEvent, before: &RowData, after: &RowData) -> Result<()> {
-        println!("Row updated in {}.{}", table.database_name, table.table_name);
+
+    fn on_row_update(&self, table: &TableMapEvent, before: &RowData, after: &RowData) -> Result<(), ReError> {
+        println!("Row updated in {}.{}: {:?} -> {:?}", table.database_name, table.table_name, before, after);
+        Ok(())
+    }
+
+    fn on_row_delete(&self, table: &TableMapEvent, row: &RowData) -> Result<(), ReError> {
+        println!("Row deleted in {}.{}: {:?}", table.database_name, table.table_name, row);
         Ok(())
     }
 }
 
 // Register custom handler
-let mut parser = BinlogParser::new(config)?;
-parser.event_handlers_mut().register_sync_handler(Arc::new(MyRowHandler));
+let mut row_parser = RowParser::with_default_cache();
+row_parser.event_handlers_mut().register_sync_handler(Arc::new(MyRowHandler));
 ```
 
 ### Build from Source
@@ -272,12 +280,21 @@ cd mysql-cdc-rs
 # Build with optimizations
 cargo build --release
 
-# Run tests
-cargo test
-
 # Build CLI tool
-cargo build --bin binlog_cli --release
+cargo build --release -p binlog_cli
+
+# Unit and offline tests
+cargo test --workspace
+
+# Engineering baseline checks (warning gate + clippy correctness + tests)
+./scripts/ci.sh
+
+# Real MySQL integration and end-to-end tests (needs Docker or CDC_TEST_MYSQL_HOST)
+./scripts/test-integration-mysql.sh
+./scripts/e2e-cdc.sh
 ```
+
+See [doc/testing.md](doc/testing.md) for the MySQL test environment and end-to-end script details.
 
 
 ## FAQ

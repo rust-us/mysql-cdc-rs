@@ -163,7 +163,6 @@ impl TableMetadata {
                     column_visibility =
                         Some(read_bitmap_reverted(&mut buffer, column_types.len(), metadata_type, shard_column_info_maps.clone())?);
                 }
-                _ => {}
             }
         }
 
@@ -350,7 +349,7 @@ fn parse_int_array(cursor: &mut Cursor<&[u8]>, metadata_type: MetadataType, shar
     Ok(result)
 }
 
-fn parse_int_map(cursor: &mut Cursor<&[u8]>, metadata_type: MetadataType, shard_column_info_maps: Option<Arc<Mutex<&mut Vec<ColumnInfo>>>>) -> Result<Vec<(u32, u32)>, ReError> {
+fn parse_int_map(cursor: &mut Cursor<&[u8]>, _metadata_type: MetadataType, _shard_column_info_maps: Option<Arc<Mutex<&mut Vec<ColumnInfo>>>>) -> Result<Vec<(u32, u32)>, ReError> {
     let mut result = Vec::new();
 
     // let (has_map, column_info_maps) = if shard_column_info_maps.is_some() {
@@ -391,7 +390,7 @@ fn parse_string_array(cursor: &mut Cursor<&[u8]>, metadata_type: MetadataType, s
     Ok(result)
 }
 
-fn parse_type_values(cursor: &mut Cursor<&[u8]>, metadata_type: MetadataType, set:bool, shard_column_info_maps: Arc<Mutex<&mut Vec<ColumnInfo>>>) -> Result<Vec<Vec<String>>, ReError> {
+fn parse_type_values(cursor: &mut Cursor<&[u8]>, _metadata_type: MetadataType, set:bool, shard_column_info_maps: Arc<Mutex<&mut Vec<ColumnInfo>>>) -> Result<Vec<Vec<String>>, ReError> {
     let mut result = Vec::new();
     while cursor.position() < cursor.get_ref().len() as u64 {
         let (_, length) = read_len_enc_num(cursor)?;

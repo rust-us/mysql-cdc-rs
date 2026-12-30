@@ -36,7 +36,7 @@ pub async fn test_server() -> CResult<()>{
 
     info!("before relay log server state: {}", server.is_running().unwrap());
 
-    join!(send_task);
+    let _ = join!(send_task);
 
     info!("after relay log server state: {}", server.is_running().unwrap());
 

@@ -1,4 +1,3 @@
-use std::fmt;
 
 #[derive(Clone, PartialEq)]
 pub struct RowString {

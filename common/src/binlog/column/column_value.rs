@@ -1,4 +1,3 @@
-use std::error::Error;
 use serde::Serialize;
 
 /// Type	Storage (Bytes)	Minimum Value Signed	Minimum Value Unsigned	Maximum Value Signed	Maximum Value Unsigned

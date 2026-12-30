@@ -1,5 +1,4 @@
 use std::cell::RefCell;
-use std::ops::Deref;
 use std::sync::Arc;
 
 use openssl::rsa::{Padding, Rsa};
@@ -36,7 +35,7 @@ pub trait IConnection: Server {
     fn query(&mut self, sql: String) -> CResult<Vec<RowString>>;
 
     /// 获得流式的查询结果
-    fn query_stream(&mut self, sql: String) -> CResult<StreamQueryResult>;
+    fn query_stream(&mut self, sql: String) -> CResult<StreamQueryResult<'_>>;
 }
 
 #[derive(Debug)]
@@ -63,7 +62,7 @@ impl Server for Connection {
         todo!()
     }
 
-    async fn shutdown(&mut self, graceful: bool) -> Result<(), ReError> {
+    async fn shutdown(&mut self, _graceful: bool) -> Result<(), ReError> {
         todo!()
     }
 }
@@ -376,6 +375,7 @@ impl Connection {
     }
 
     /// 连接发生异常，清空部分连接数据
+    #[allow(dead_code)]
     fn handle_err(&mut self) {
         self.session.status_flags = StatusFlags::empty();
     }
@@ -392,7 +392,7 @@ impl Connection {
 
     /// 获得client能力flag
     fn get_client_flags(&self) -> u64 {
-        let mut client_flags = capability_flags::CLIENT_PROTOCOL_41
+        let client_flags = capability_flags::CLIENT_PROTOCOL_41
             | capability_flags::CLIENT_SECURE_CONNECTION
             | capability_flags::CLIENT_LONG_PASSWORD
             | capability_flags::CLIENT_TRANSACTIONS

@@ -1,145 +1,59 @@
 # Binlog CLI 配置文件模板
 # 复制此文件并根据你的环境进行修改
 
+app_name = "cdc-cli"
+
 [base]
-# 日志文件存储目录
+# 日志与中继日志根目录；中继日志位于 <log_dir>/relay_log
 log_dir = "./logs"
 
-# 最大内存使用限制 (可选)
-# 支持的单位: B, KB, MB, GB, TB
-# 示例: "1GB", "512MB", "2GB"
+# 可选：最大内存使用限制（当前版本保留字段）
 # max_memory = "1GB"
 
 [binlog]
 # MySQL 服务器配置
-host = "localhost"
+host = "127.0.0.1"
 port = 3306
 username = "root"
 password = "your_password"
 
-# 服务器 ID (用于复制)
-# 确保此 ID 在 MySQL 集群中是唯一的
-server_id = 1001
+# 读取 binlog 的缓冲区大小
+payload_buffer_size = 4194304
 
-# 可选: 指定起始 binlog 文件和位置
-# 如果不指定，将从当前位置开始读取
-# start_file = "mysql-bin.000001"
-# start_position = 4
+# 可选：起始 binlog 文件与位置
+# 不指定时由连接选项决定；配置了 checkpoint 且未使用 --no-resume 时以 checkpoint 为准
+# file = "mysql-bin.000001"
+# position = 4
 
-# 可选: 数据库过滤器
-# 只处理指定数据库的事件
-# database_filter = ["myapp", "analytics"]
+# 可选：binlog 文件绝对路径（当前版本保留字段）
+# binlog_path = "/var/lib/mysql"
 
-# 可选: 表过滤器  
-# 只处理指定表的事件
-# table_filter = ["users", "orders", "products"]
+# 单次 socket 读超时（毫秒），用于周期性唤醒以响应停机信号
+# read_timeout_millis = 1000
 
-# 可选: 事件类型过滤器
-# 只处理指定类型的事件
-# 支持的类型: INSERT, UPDATE, DELETE, DDL
-# event_filter = ["INSERT", "UPDATE", "DELETE"]
+# 主库心跳间隔（秒），0 表示禁用心跳与空闲存活检测
+# heartbeat_interval_secs = 30
 
-# 可选: SSL 配置 (如果 MySQL 启用了 SSL)
-# ssl_ca = "/path/to/ca.pem"
-# ssl_cert = "/path/to/client-cert.pem" 
-# ssl_key = "/path/to/client-key.pem"
+# 从库 server_id，必须非 0 才能持续订阅
+# server_id = 65535
 
-# 可选: 连接超时设置 (秒)
-# connect_timeout = 30
-# read_timeout = 60
+# 可选：SSL/TLS 配置
+# [binlog.ssl]
+# mode = "DISABLED" # DISABLED | IF_AVAILABLE | REQUIRED | VERIFY_CA | VERIFY_IDENTITY
+# root_cert_path = "/path/to/ca.pem"
+# client_pkcs12_path = "/path/to/client.p12"
+# client_pkcs12_password = "secret"
+# skip_domain_validation = false
+# accept_invalid_certs = false
 
-# 可选: 重连配置
-# max_reconnect_attempts = 5
-# reconnect_interval = 10
+# 以下两节当前仅用于兼容配置结构，CLI 暂未使用
+[rc_mysql]
+addr = ["127.0.0.1:3001"]
+username = "root"
+password = "unused"
 
-# 可选: 缓冲区配置
-# buffer_size = 8192
-# max_buffer_size = 1048576
-
-[output]
-# 输出格式: yaml, json
-format = "yaml"
-
-# 是否美化输出 (仅对 JSON 有效)
-pretty_print = true
-
-# 输出文件 (可选，如果不指定则输出到标准输出)
-# output_file = "/path/to/output.log"
-
-# 是否包含元数据
-include_metadata = true
-
-# 时间戳格式
-# 支持的格式: rfc3339, unix, custom
-timestamp_format = "rfc3339"
-
-# 自定义时间戳格式 (当 timestamp_format = "custom" 时使用)
-# custom_timestamp_format = "%Y-%m-%d %H:%M:%S"
-
-[logging]
-# 日志级别: trace, debug, info, warn, error
-level = "info"
-
-# 日志输出目标: console, file, both
-target = "both"
-
-# 日志文件名模式
-file_pattern = "binlog_cli_%Y%m%d.log"
-
-# 日志文件轮转配置
-max_file_size = "100MB"
-max_files = 10
-
-# 是否在控制台显示彩色日志
-colored_output = true
-
-[performance]
-# 批处理大小
-batch_size = 1000
-
-# 处理间隔 (毫秒)
-processing_interval = 100
-
-# 内存检查间隔 (秒)
-memory_check_interval = 60
-
-# 是否启用性能统计
-enable_stats = true
-
-# 统计报告间隔 (秒)
-stats_interval = 300
-
-[monitoring]
-# 是否启用健康检查
-enable_health_check = true
-
-# 健康检查间隔 (秒)
-health_check_interval = 30
-
-# 是否启用指标收集
-enable_metrics = false
-
-# 指标输出格式: prometheus, json
-metrics_format = "prometheus"
-
-# 指标输出端点 (HTTP 服务器)
-# metrics_endpoint = "0.0.0.0:9090"
-
-[advanced]
-# 是否启用实验性功能
-enable_experimental = false
-
-# 自定义处理器插件路径 (实验性)
-# plugin_path = "/path/to/plugins"
-
-# 是否启用压缩 (对于大量数据)
-enable_compression = false
-
-# 压缩算法: gzip, lz4, zstd
-compression_algorithm = "gzip"
-
-# 是否启用加密 (对于敏感数据)
-enable_encryption = false
-
-# 加密密钥文件路径
-# encryption_key_file = "/path/to/encryption.key"
+[rc_metadata]
+addr = "127.0.0.1:3306"
+username = "root"
+password = "unused"
+database = "hdb_meta"

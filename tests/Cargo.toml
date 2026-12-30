@@ -8,19 +8,11 @@ publish = { workspace = true }
 
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
 
-[dependencies]
+# 该 crate 仅用于跨 crate 集成测试；lib.rs 使用 #![cfg(test)]，
+# 所有依赖都只在测试构建中使用。
+[dev-dependencies]
 common = { workspace = true }
 binlog = { workspace = true }
 relay_log = { workspace = true }
-
 tokio = { workspace = true }
-async-trait ={ workspace = true }
-uuid = { workspace = true }
-hex = { workspace = true }
-lru = { workspace = true }
-bytes = { workspace = true }
-serde = { workspace = true, optional = true }
-
 tracing = { workspace = true }
-tracing-subscriber = { workspace = true }
-log = "0.4.20"

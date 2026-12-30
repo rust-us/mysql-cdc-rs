@@ -1,7 +1,7 @@
 use std::hash::{Hash, Hasher};
 
 use num_enum::{IntoPrimitive, TryFromPrimitive};
-use serde::{Deserialize, Deserializer, Serialize, Serializer};
+use serde::{Deserialize, Serialize};
 
 use crate::err::CResult;
 use crate::err::decode_error::ReError;
@@ -132,6 +132,7 @@ pub struct TableSchemaRef<'a> {
     pub table: &'a String,
 }
 
+#[allow(dead_code)]
 pub struct PrimaryKey(Vec<Value>);
 
 

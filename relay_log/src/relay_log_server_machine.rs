@@ -19,6 +19,7 @@ lazy_static! {
 
 #[derive(Debug)]
 pub struct RelayLogServerMachine {
+    #[allow(dead_code)]
     t: i64,
     // task信息（线程安全）
     rc_task: RwLock<HashMap<String, RcTask>>,
@@ -36,12 +37,12 @@ impl RelayLogServerMachine {
     pub fn process_binlog_event(event: &BinlogEvent) -> CResult<()> {
         let relay_entity = RelayLog::from_binlog_event(event);
 
-        let a = Self::get_instance();
+        let _a = Self::get_instance();
 
         info!("relay_entity: {:?}", relay_entity);
 
-        let db_name = relay_entity.get_database_name();
-        let table_name = relay_entity.get_table_name();
+        let _db_name = relay_entity.get_database_name();
+        let _table_name = relay_entity.get_table_name();
 
         // todo..
         Ok(())

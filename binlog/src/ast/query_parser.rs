@@ -1,9 +1,8 @@
 use serde::Serialize;
 use sqlparser::ast::{AlterTableOperation, ColumnDef, Ident, Statement};
-use sqlparser::dialect::{GenericDialect};
 use sqlparser::dialect::{MySqlDialect};
 use sqlparser::parser::Parser;
-use tracing::{debug, error};
+use tracing::error;
 use common::binlog::column::column_type::SrcColumnType;
 use common::err::CResult;
 use crate::ext::sqlparser_ext::sqlparser_data_type_from;
@@ -80,13 +79,13 @@ impl QueryParser {
                         AlterTableOperation::DropColumn { column_name, .. } => {
                             info.insert_remove_column_name(column_name.value.to_string());
                         }
-                        AlterTableOperation::RenameColumn { old_column_name, new_column_name } => {
+                        AlterTableOperation::RenameColumn { old_column_name: _, new_column_name: _ } => {
                             // todo
                         }
-                        AlterTableOperation::ChangeColumn { old_name, new_name, .. } => {
+                        AlterTableOperation::ChangeColumn { old_name: _, new_name: _, .. } => {
                             // todo
                         }
-                        AlterTableOperation::AlterColumn { column_name, op } => {
+                        AlterTableOperation::AlterColumn { column_name: _, op: _ } => {
                             // todo
                         }
                         _ => {}
@@ -132,8 +131,9 @@ impl DDLTableInfoBuilder {
         }
     }
 
+    #[allow(dead_code)]
     fn with_add_column(mut self, column: &ColumnDef) -> Self {
-        &self.insert_add_column(column);
+        self.insert_add_column(column);
 
         self
     }
@@ -165,8 +165,9 @@ impl DDLTableInfoBuilder {
         self
     }
 
+    #[allow(dead_code)]
     fn with_remove_column_name(mut self, remove_column_name: String) -> Self {
-        &self.insert_remove_column_name(remove_column_name);
+        self.insert_remove_column_name(remove_column_name);
 
         self
     }

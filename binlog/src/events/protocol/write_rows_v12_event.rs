@@ -176,10 +176,10 @@ impl LogEvent for WriteRowsEvent {
         header: HeaderRef,
         context: LogContextRef,
         table_map: Option<&HashMap<u64, TableMapEvent>>,
-        table_cache_manager: Option<&TableCacheManager>,
+        _table_cache_manager: Option<&TableCacheManager>,
     ) -> Result<Self, ReError> {
         let _context = context.borrow();
-        let common_header_len = _context.get_format_description().common_header_len;
+        let _common_header_len = _context.get_format_description().common_header_len;
         let query_post_header_len = _context
             .get_format_description()
             .get_post_header_len(header.borrow_mut().get_event_type() as usize);
@@ -191,7 +191,7 @@ impl LogEvent for WriteRowsEvent {
 
         // rows_data_cursor
         let remaining_len = cursor.remaining();
-        let mut rows_data_vec = vec![0; (remaining_len - 4)];
+        let mut rows_data_vec = vec![0; remaining_len - 4];
         cursor.read_exact(&mut rows_data_vec)?;
 
         let mut rows_data_cursor = Cursor::new(rows_data_vec.as_slice());

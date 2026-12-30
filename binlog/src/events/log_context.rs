@@ -1,15 +1,10 @@
 use std::cell::RefCell;
-use std::ops::Add;
 use std::rc::Rc;
-use std::sync::{Arc, RwLock};
-use std::sync::atomic::AtomicU64;
+use std::sync::Arc;
 use dashmap::DashMap;
 use dashmap::mapref::one::Ref;
-use nom::ExtendInto;
-use serde::Serialize;
 use crate::alias::mysql::events::gtid_log_event::GtidLogEvent;
 use crate::alias::mysql::gtid::gtid_set::GtidSet;
-use crate::events::declare::log_event::LogEvent;
 use crate::events::log_position::{LogFilePosition};
 use crate::events::log_stat::{LogStat, LogStatRef};
 use crate::events::protocol::format_description_log_event::FormatDescriptionEvent;
@@ -47,7 +42,7 @@ pub trait ILogContext {
 
     fn get_table_len(&self) -> usize;
     /// get TableMapEvent maps with table_id, Clone Data
-    fn get_table(&self, table_id: &u64) -> Option<Ref<u64, TableMapEvent>>;
+    fn get_table(&self, table_id: &u64) -> Option<Ref<'_, u64, TableMapEvent>>;
     fn put_table(&mut self, table_id: u64, table_map_event: TableMapEvent);
     /// 清空 map_of_table 集合
     fn clear_all_table(&mut self);
@@ -195,7 +190,7 @@ impl ILogContext for LogContext {
         self.map_of_table.len()
     }
 
-    fn get_table(&self, table_id: &u64) -> Option<Ref<u64, TableMapEvent>> {
+    fn get_table(&self, table_id: &u64) -> Option<Ref<'_, u64, TableMapEvent>> {
         if self.map_of_table.contains_key(table_id) {
             let ref_: Ref<u64, TableMapEvent>  = self.map_of_table.get(table_id).unwrap();
 

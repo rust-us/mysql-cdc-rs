@@ -25,6 +25,7 @@ pub(crate) struct SegmentHeader {
     id: u32,
 
     // version
+    #[allow(dead_code)]
     #[getset(get = "pub")]
     version: u32,
 

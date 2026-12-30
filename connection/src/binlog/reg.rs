@@ -95,21 +95,22 @@ mod test {
 
 
     /// 事件函数
-    fn end_of_elapsed_time(wrapper: EventHandlerRef, x: usize) -> bool {
+    #[allow(dead_code)]
+    fn end_of_elapsed_time(wrapper: EventHandlerRef, _x: usize) -> bool {
         wrapper.borrow_mut().end_of_elapsed_time();
 
         true
     }
     
     // 示例函数1
-    fn add_one(a: EventHandlerRef, x: usize) -> bool {
+    fn add_one(a: EventHandlerRef, _x: usize) -> bool {
         a.borrow_mut().end_of_elapsed_time();
 
         true
     }
 
     // 示例函数2
-    fn multiply_by_two(a: EventHandlerRef, x: usize) -> bool {
+    fn multiply_by_two(_a: EventHandlerRef, _x: usize) -> bool {
         true
     }
 

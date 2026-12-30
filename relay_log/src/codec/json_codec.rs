@@ -19,7 +19,7 @@ impl Codec for JsonCodec {
 }
 
 impl Debug for JsonCodec {
-    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
+    fn fmt(&self, _f: &mut Formatter<'_>) -> std::fmt::Result {
         todo!()
     }
 }

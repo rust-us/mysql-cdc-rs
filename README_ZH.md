@@ -125,65 +125,73 @@
 
 ## 快速开始
 
-### 安装
+### 依赖方式
 
-在 `Cargo.toml` 中添加：
+本仓库是 Cargo workspace，包含 `binlog`、`connection`、`relay_log`、`common`、`binlog_cli` 等成员 crate，未发布为单一 `mysql-cdc-rs` 包。作为库使用时按路径或 git 引用所需成员 crate，例如：
 
 ```toml
 [dependencies]
-mysql-cdc-rs = { git = "https://github.com/rust-us/mysql-cdc-rs" }
+binlog = { path = "../mysql-cdc-rs/binlog" }
+common = { path = "../mysql-cdc-rs/common" }
 ```
 
-### 基本用法
+### 基本用法（解析 binlog 文件）
 
 ```rust
-use mysql_cdc_rs::binlog::BinlogParser;
-use mysql_cdc_rs::binlog::ParserConfig;
+use binlog::events::binlog_event::BinlogEvent;
+use binlog::factory::event_factory::{EventFactory, EventReaderOption, IEventFactory};
 
-// 使用默认配置创建解析器
-let config = ParserConfig::default();
-let mut parser = BinlogParser::new(config)?;
+fn main() -> Result<(), common::err::decode_error::ReError> {
+    let input = std::fs::read("mysql-bin.000001")?;
+    let mut factory = EventFactory::new(false);
+    let (_remaining, events) = factory.parser_bytes(&input, &EventReaderOption::default())?;
 
-// 解析 binlog 文件
-let events = parser.parse_file("mysql-bin.000001")?;
-for event in events {
-    match event {
-        BinlogEvent::WriteRows(write_event) => {
-            println!("INSERT: {} 行", write_event.rows.len());
+    for event in events {
+        match event {
+            BinlogEvent::WriteRows(e) => println!("INSERT: {} 行", e.rows.len()),
+            BinlogEvent::UpdateRows(e) => println!("UPDATE: {} 行", e.rows.len()),
+            BinlogEvent::DeleteRows(e) => println!("DELETE: {} 行", e.rows.len()),
+            _ => {}
         }
-        BinlogEvent::UpdateRows(update_event) => {
-            println!("UPDATE: {} 行", update_event.rows.len());
-        }
-        BinlogEvent::DeleteRows(delete_event) => {
-            println!("DELETE: {} 行", delete_event.rows.len());
-        }
-        _ => {}
     }
+    Ok(())
 }
 ```
+
+实时订阅 MySQL binlog 可参考 [binlog_cli/README.md](binlog_cli/README.md) 或直接使用 `connection::binlog::binlog_subscribe::BinlogSubscribe` + `relay_log::pipeline::RelayLogPipeline`。
 
 ### 使用自定义处理器的高级用法
 
 ```rust
-use mysql_cdc_rs::binlog::row::RowEventHandler;
+use std::sync::Arc;
+use binlog::events::protocol::table_map_event::TableMapEvent;
+use binlog::row::event_handler::RowEventHandler;
+use binlog::row::parser::RowParser;
+use binlog::row::row_data::RowData;
+use common::err::decode_error::ReError;
 
 struct MyRowHandler;
 
 impl RowEventHandler for MyRowHandler {
-    fn on_row_insert(&self, table: &TableMapEvent, row: &RowData) -> Result<()> {
-        println!("在 {}.{} 中插入新行", table.database_name, table.table_name);
+    fn on_row_insert(&self, table: &TableMapEvent, row: &RowData) -> Result<(), ReError> {
+        println!("在 {}.{} 中插入新行: {:?}", table.database_name, table.table_name, row);
         Ok(())
     }
-    
-    fn on_row_update(&self, table: &TableMapEvent, before: &RowData, after: &RowData) -> Result<()> {
-        println!("在 {}.{} 中更新行", table.database_name, table.table_name);
+
+    fn on_row_update(&self, table: &TableMapEvent, before: &RowData, after: &RowData) -> Result<(), ReError> {
+        println!("在 {}.{} 中更新行: {:?} -> {:?}", table.database_name, table.table_name, before, after);
+        Ok(())
+    }
+
+    fn on_row_delete(&self, table: &TableMapEvent, row: &RowData) -> Result<(), ReError> {
+        println!("在 {}.{} 中删除行: {:?}", table.database_name, table.table_name, row);
         Ok(())
     }
 }
 
 // 注册自定义处理器
-let mut parser = BinlogParser::new(config)?;
-parser.event_handlers_mut().register_sync_handler(Arc::new(MyRowHandler));
+let mut row_parser = RowParser::with_default_cache();
+row_parser.event_handlers_mut().register_sync_handler(Arc::new(MyRowHandler));
 ```
 
 ### 从源码构建
@@ -196,12 +204,21 @@ cd mysql-cdc-rs
 # 优化构建
 cargo build --release
 
-# 运行测试
-cargo test
+# 编译 CLI 工具
+cargo build --release -p binlog_cli
 
-# 构建 CLI 工具
-cargo build --bin binlog_cli --release
+# 单元测试与离线测试
+cargo test --workspace
+
+# 工程基线检查（警告门禁 + clippy correctness + 测试）
+./scripts/ci.sh
+
+# 真实 MySQL 集成测试与端到端测试（需要 Docker 或 CDC_TEST_MYSQL_HOST）
+./scripts/test-integration-mysql.sh
+./scripts/e2e-cdc.sh
 ```
+
+测试环境、Docker MySQL 与端到端脚本说明见 [doc/testing.md](doc/testing.md)。
 
 
 ## FAQ

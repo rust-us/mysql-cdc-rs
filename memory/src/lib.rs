@@ -48,6 +48,7 @@ pub enum Error {
 /// This is thread unsafe!
 pub struct IterFixLenMut<'a> {
     segments: &'a mut [Segment],
+    #[allow(dead_code)]
     max_idx: usize,
     max_offset: usize,
     cur_idx: usize,
@@ -55,6 +56,7 @@ pub struct IterFixLenMut<'a> {
 
 pub struct IterFixLen<'a> {
     segments: &'a [Segment],
+    #[allow(dead_code)]
     max_idx: usize,
     max_offset: usize,
     cur_idx: usize,
@@ -164,7 +166,7 @@ impl Buffer {
     }
 
     pub fn write_i32(&mut self, value: i32) -> Result<usize, AllocError> {
-        let mut bytes = value.to_be_bytes();
+        let bytes = value.to_be_bytes();
         self.write_bytes(&bytes[..])
     }
 
@@ -255,10 +257,7 @@ impl Buffer {
         if len == 0 {
             return Vec::new();
         }
-        let mut dst: Vec<u8> = Vec::with_capacity(len);
-        unsafe {
-            dst.set_len(len);
-        }
+        let mut dst: Vec<u8> = vec![0u8; len];
         let mut offset: isize = 0;
         let dst_p = dst.as_mut_ptr();
         for i in 0..=self.seg_idx {
@@ -334,7 +333,7 @@ impl Buffer {
     }
 
     pub unsafe fn set_length(&mut self, len: usize) {
-        let mut seg_idx = len / DEFAULT_SEGMENT_LEN;
+        let seg_idx = len / DEFAULT_SEGMENT_LEN;
         let seg_offset = len % DEFAULT_SEGMENT_LEN;
         self.set_position(seg_idx, seg_offset);
     }
@@ -365,7 +364,7 @@ impl Buffer {
     }
 
     #[inline]
-    pub fn as_immutable(&self) -> ImmutableBuffer {
+    pub fn as_immutable(&self) -> ImmutableBuffer<'_> {
         let length = self.length();
         ImmutableBuffer {
             segments: &self.segments,
@@ -454,7 +453,7 @@ def_func!(
 impl Display for Buffer {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         write!(f, "seg_count: {}, seg_idx: {}, seg_offset: {}\n", self.segments.len(), self.seg_idx, self.seg_offset)?;
-        &self.segments.iter().enumerate().for_each(|(i, seg)| {
+        self.segments.iter().enumerate().for_each(|(i, seg)| {
             let _ = write!(f, "seg{}\n\t", i);
             let p = seg.ptr.as_mut_ptr();
             for j in 0..DEFAULT_SEGMENT_LEN {
@@ -505,8 +504,7 @@ impl<'a> ImmutableBuffer<'a> {
             return Ok(vec![]);
         }
         check_capacity!(self, len);
-        let mut v: Vec<u8> = Vec::with_capacity(len);
-        unsafe { v.set_len(len); };
+        let mut v: Vec<u8> = vec![0u8; len];
         // the raw pointer of vec
         let p = v.as_mut_ptr();
         if self.seg_offset + len < DEFAULT_SEGMENT_LEN {
@@ -618,7 +616,7 @@ impl<'a> ImmutableBuffer<'a> {
 
 }
 
-fn iter_fix_len_0(segments: &Vec<Segment>, fix_len: usize) -> IterFixLen {
+fn iter_fix_len_0(segments: &Vec<Segment>, fix_len: usize) -> IterFixLen<'_> {
     let mut max_idx = fix_len / DEFAULT_SEGMENT_LEN;
     let max_offset = fix_len % DEFAULT_SEGMENT_LEN;
     if max_offset > 0 {

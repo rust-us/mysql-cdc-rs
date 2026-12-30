@@ -1,4 +1,3 @@
-use std::fmt::Debug;
 use common::err::decode_error::ReError;
 use crate::events::log_context::{LogContextRef};
 

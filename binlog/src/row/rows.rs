@@ -7,16 +7,16 @@ use crate::utils::extract_string;
 pub const STMT_END_F: u8 = 1;
 
 /// Value of the OPTION_NO_FOREIGN_KEY_CHECKS flag in thd->options
-pub const NO_FOREIGN_KEY_CHECKS_F: u8 = (1 << 1);
+pub const NO_FOREIGN_KEY_CHECKS_F: u8 = 1 << 1;
 
 /// Value of the OPTION_RELAXED_UNIQUE_CHECKS flag in thd->options
-pub const RELAXED_UNIQUE_CHECKS_F: u8 = (1 << 2);
+pub const RELAXED_UNIQUE_CHECKS_F: u8 = 1 << 2;
 
 ///
 ///Indicates that rows in this event are complete, that is contain values
 ///for all columns of the table.
 ///
-pub const COMPLETE_ROWS_F: u8 = (1 << 3);
+pub const COMPLETE_ROWS_F: u8 = 1 << 3;
 
 
 ///  RW = "RoWs"

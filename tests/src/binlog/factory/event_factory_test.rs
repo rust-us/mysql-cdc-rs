@@ -38,7 +38,7 @@ mod test {
         let (i, _) = Header::check_start(bytes).unwrap();
 
         let mut _context:LogContext = LogContext::default();
-        &_context.force_set_log_position(LogFilePosition::new("test"));
+        _context.force_set_log_position(LogFilePosition::new("test"));
         let context = Rc::new(RefCell::new(_context));
 
         let (i, event_raws) = EventRaw::steam_to_event_raw(i, context.clone()).unwrap();
@@ -50,7 +50,7 @@ mod test {
             let rs = event_raw_to_event(&event_raw, context.clone());
 
             match rs {
-                Err(e) => {
+                Err(_e) => {
                     // todo , ignore
                 },
                 Ok(e) => {
@@ -109,7 +109,7 @@ mod test {
         // 总计4个事件
         let binding = factory.get_context();
         let context = binding.borrow();
-        let format_description = context.get_format_description();
+        let _format_description = context.get_format_description();
     }
 
     /// 验证上下文指针的正确性
@@ -143,7 +143,7 @@ mod test {
         // 总计4个事件
         let binding = factory.get_context();
         let context = binding.borrow();
-        let format_description = context.get_format_description();
+        let _format_description = context.get_format_description();
 
         assert_eq!(context.get_position_offset(), len as u64);
     }

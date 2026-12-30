@@ -21,7 +21,7 @@ pub async fn test_relay_log_server_machine() {
         add_task("3")
     });
 
-    join!(h1, h2, h3);
+    let _ = join!(h1, h2, h3);
 
     info!("{:?}", RelayLogServerMachine::get_instance());
 }

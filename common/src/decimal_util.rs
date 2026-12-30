@@ -10,12 +10,11 @@ const SIGN_BYTE_MASK:u8 = 0x80;
 const MAX_SHORT_PRECISION: usize = 17;
 const MAX_LONG_PRECISION: usize = 38;
 
-const SHORT_DECIMAL_SIZE: usize = 8;
 const LONG_DECIMAL_SIZE: usize = 16;
 
-pub fn serialize(decimal: &BigDecimal, precision: usize, scale: usize) -> Vec<u8> {
+pub fn serialize(decimal: &BigDecimal, precision: usize, _scale: usize) -> Vec<u8> {
     let decimal = decimal.with_scale_round(0, RoundingMode::HalfUp);
-    let (bigint, scale) = decimal.as_bigint_and_exponent();
+    let (bigint, _scale) = decimal.as_bigint_and_exponent();
 
     if precision <= MAX_SHORT_PRECISION {
         //le
@@ -27,7 +26,7 @@ pub fn serialize(decimal: &BigDecimal, precision: usize, scale: usize) -> Vec<u8
         let mut vec = bigint.abs().to_le_bytes();
         let to_fill_length = LONG_DECIMAL_SIZE - vec.len();
         if to_fill_length > 0 {
-            for i in 0..to_fill_length{
+            for _ in 0..to_fill_length{
                 vec.push(0);
             }
         }
@@ -50,7 +49,7 @@ pub fn serialize(decimal: &BigDecimal, precision: usize, scale: usize) -> Vec<u8
         let mut vec: Vec<u8> = Vec::new();
 
         if to_fill_length > 0 {
-            for i in 0..to_fill_length{
+            for _ in 0..to_fill_length{
                 vec.push(if flag {0xff} else { 0 });
             }
         }
@@ -71,8 +70,8 @@ mod tests {
     #[test]
     fn test() {
         let n: BigDecimal = "-1234567.45".parse().unwrap();
-        let vec = serialize(&n, 10, 0);
-        let vec1 = serialize(&n, 20, 0);
+        let _vec = serialize(&n, 10, 0);
+        let _vec1 = serialize(&n, 20, 0);
         let vec2 = serialize(&n, 40, 0);
         println!("{:?}", vec2)
     }

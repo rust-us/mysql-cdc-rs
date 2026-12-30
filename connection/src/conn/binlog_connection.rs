@@ -1,11 +1,10 @@
 use std::cell::RefCell;
 use std::rc::Rc;
-use std::sync::{Arc, RwLock};
+use std::sync::Arc;
 
 use tracing::instrument;
 use binlog::alias::mysql::gtid::gtid::Gtid;
-use binlog::events::log_context::{ILogContext, LogContext, LogContextRef};
-use binlog::events::log_stat::{LogStat, LogStatRef};
+use binlog::events::log_context::{LogContext, LogContextRef};
 use common::err::CResult;
 use common::err::decode_error::ReError;
 use common::binlog::row::row_string::RowString;
@@ -39,6 +38,7 @@ pub trait IBinlogConnection: IConnection {
 pub struct BinlogConnection {
     conn: Connection,
 
+    #[allow(dead_code)]
     options: BinlogOptionsRef,
 
     /// binlog 解析过程中的上下文
@@ -119,7 +119,7 @@ impl Server for BinlogConnection {
         todo!()
     }
 
-    async fn shutdown(&mut self, graceful: bool) -> Result<(), ReError> {
+    async fn shutdown(&mut self, _graceful: bool) -> Result<(), ReError> {
         todo!()
     }
 }
@@ -133,7 +133,7 @@ impl IConnection for BinlogConnection {
         self.conn.query(sql)
     }
 
-    fn query_stream(&mut self, sql: String) -> CResult<StreamQueryResult> {
+    fn query_stream(&mut self, sql: String) -> CResult<StreamQueryResult<'_>> {
         self.conn.query_stream(sql)
     }
 }

@@ -5,110 +5,115 @@ This module provides MySQL connection functionality for the binlog parser.
 ## Running Tests
 
 ### Unit Tests
+
 Most tests are unit tests that don't require external dependencies:
+
 ```bash
-cargo test --package connection --lib
+cargo test -p connection --lib
 ```
 
 ### Integration Tests with MySQL
-Integration tests require a running MySQL server and are located in `tests/integration_tests.rs`. These tests are automatically skipped if MySQL configuration is not provided.
 
-To run integration tests:
+Integration tests require a running MySQL server and are located in `connection/tests/integration_tests.rs`.
+By default they are skipped when no configuration is found; set `CDC_REQUIRE_MYSQL=1` to fail instead of skipping.
 
-1. **Create configuration file**:
+The simplest way to run them is the repository script (uses Docker Compose or an existing MySQL):
+
+```bash
+# Docker MySQL 8.0 (default) or existing MySQL via CDC_TEST_MYSQL_* env vars
+./scripts/test-integration-mysql.sh
+```
+
+To run manually:
+
+1. Create a configuration file (or point `CDC_TEST_CONFIG` to an existing one):
+
    ```bash
-   # Copy the configuration template
-   cp connection/tests/test-config.toml.example connection/tests/test-config.toml
+   cp connection/tests/test-config.toml.example /tmp/cdc-test-config.toml
    ```
 
-2. **Edit configuration file** (`connection/tests/test-config.toml`):
+2. Edit the configuration:
+
    ```toml
    [mysql]
-   host = "localhost"
-   port = 3306
+   host = "127.0.0.1"
+   port = 33306
    username = "root"
-   password = "your_password"
-   database = "test"
-   
+   password = "cdc_test_password"
+   database = "cdc_test"
+   timeout = 30
+   ssl = false
+
    [test]
    enabled = true
    verbose = false
-   
+
    [binlog]
    enabled = true
-   buffer_size = 3072
+   buffer_size = 4096
    ```
 
-3. **Run integration tests**:
+3. Run with the config path:
+
    ```bash
-   cargo test --package connection --test integration_tests
+   CDC_TEST_CONFIG=/tmp/cdc-test-config.toml CDC_REQUIRE_MYSQL=1 \
+     cargo test -p connection --test integration_tests -- --test-threads=1 --nocapture
    ```
-
-
 
 ### Docker MySQL for Testing
-You can use Docker to run a MySQL instance for testing:
+
+Repository root `docker-compose.yml` provides the test instances:
 
 ```bash
-# Start MySQL container
-docker run --name mysql-test -e MYSQL_ROOT_PASSWORD=123456 -p 3306:3306 -d mysql:8.0
+# MySQL 8.0 on 127.0.0.1:33306
+docker compose up -d mysql80
 
-# Wait for MySQL to start up
-sleep 30
+# MySQL 5.7 on 127.0.0.1:33307 (amd64; use a profile explicitly)
+docker compose --profile mysql57 up -d mysql57
 
-# Create test configuration
-cp connection/tests/test-config.toml.example connection/tests/test-config.toml
-
-# Edit the configuration file to match Docker MySQL settings:
-# host = "localhost"
-# port = 3306
-# username = "root"
-# password = "123456"
-# [test] enabled = true
-# [binlog] enabled = true
-
-# Run all tests including integration tests
-cargo test --package connection --lib
-cargo test --package connection --test integration_tests
-
-# Clean up
-docker stop mysql-test
-docker rm mysql-test
+# Stop and remove
+docker compose down
 ```
+
+Both instances use `root` / `cdc_test_password` and enable binary logging in ROW format with GTID and CRC32 checksum.
+
+See `doc/testing.md` for the full test baseline, environment variables, and end-to-end script.
 
 ## Test Categories
 
-- **Unit Tests** (`src/**/*.rs`): Test individual components without external dependencies
-- **Integration Tests** (`tests/integration_tests.rs`): Test complete workflows with MySQL server
-  - `test_mysql_connection`: Tests basic connection functionality
-  - `test_mysql_binlog_connection`: Tests binlog connection functionality  
-  - `test_mysql_binlog_events`: Tests binlog event reading (requires REPLICATION privileges)
-  - `test_connection_error_handling`: Tests error handling for connection failures
+- **Unit Tests** (`src/**/*.rs`): test individual components without external dependencies
+- **Integration Tests** (`tests/integration_tests.rs`): test complete workflows with a MySQL server
+  - `test_mysql_connection`: basic connection and query
+  - `test_mysql_binlog_connection`: binlog connection setup and query
+  - `test_mysql_binlog_events`: binlog event reading (requires REPLICATION privileges)
+  - `test_binlog_events_detailed`: detailed binlog event inspection
+  - `test_connection_error_handling`: connection failure handling
 
 ## Configuration Options
 
-The test configuration file supports the following options:
-
 ### MySQL Connection (`[mysql]`)
-- `host`: MySQL server hostname (default: "localhost")
-- `port`: MySQL server port (default: 3306)
-- `username`: Database username (default: "root")
-- `password`: Database password (default: "123456")
-- `database`: Database name (default: "test")
-- `timeout`: Connection timeout in seconds (default: 30)
-- `ssl`: Enable SSL connection (default: false)
+
+- `host`: MySQL server hostname (default: `localhost`)
+- `port`: MySQL server port (default: `3306`)
+- `username`: database username
+- `password`: database password
+- `database`: database name (default: `test`)
+- `timeout`: connection timeout in seconds (default: `30`)
+- `ssl`: enable SSL (default: `false`)
 
 ### Test Settings (`[test]`)
-- `enabled`: Enable/disable integration tests (default: true)
-- `verbose`: Enable verbose logging during tests (default: false)
+
+- `enabled`: enable/disable integration tests (default: `true`)
+- `verbose`: verbose logging (default: `false`)
 
 ### Binlog Settings (`[binlog]`)
-- `enabled`: Enable/disable binlog-specific tests (default: true)
-- `buffer_size`: Binlog buffer size in bytes (default: 3072)
+
+- `enabled`: enable/disable binlog tests (default: `true`)
+- `buffer_size`: binlog read buffer size in bytes (default: `3072`)
 
 ## Requirements for Integration Tests
 
-- MySQL server running on specified host/port
+- MySQL server running on the configured host/port
 - Valid user credentials
-- For binlog tests: user must have REPLICATION CLIENT and REPLICATION SLAVE privileges
-- For binlog tests: MySQL server must have binlog enabled (`log-bin` configuration)
+- For binlog tests: `REPLICATION CLIENT` and `REPLICATION SLAVE` privileges
+- For binlog tests: binlog enabled (`log_bin=ON`, `binlog_format=ROW`)

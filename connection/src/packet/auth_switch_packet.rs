@@ -1,7 +1,6 @@
 use std::io::Cursor;
 use binlog::utils::{read_null_term_string_with_cursor};
 use common::err::CResult;
-use common::err::decode_error::ReError;
 
 #[derive(Debug)]
 pub struct AuthPluginSwitchPacket {

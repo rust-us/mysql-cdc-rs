@@ -19,7 +19,7 @@ pub enum Format {
 }
 
 impl TryFrom<&str> for Format {
-    type Error = (ReError);
+    type Error = ReError;
 
     fn try_from(value: &str) -> Result<Self, Self::Error> {
         match value {
@@ -46,7 +46,7 @@ impl Format {
                     Ok(fff) => {
                         fff
                     },
-                    Err(e) => {
+                    Err(_e) => {
                         Format::Yaml
                     }
                 }

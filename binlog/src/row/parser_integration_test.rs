@@ -8,6 +8,7 @@ use crate::row::parser::RowParser;
 use crate::row::monitoring::MonitoringConfig;
 
 #[cfg(test)]
+#[allow(dead_code)]
 mod integration_tests {
     use super::*;
 

@@ -1,5 +1,5 @@
 use crate::events::event_header::Header;
-use crate::events::log_context::{ILogContext, LogContext, LogContextRef};
+use crate::events::log_context::{ILogContext, LogContextRef};
 use crate::events::declare::log_event::{LogEvent, QUERY_HEADER_LEN, QUERY_HEADER_MINIMAL_LEN};
 use crate::events::query;
 use crate::utils::{extract_string};
@@ -10,14 +10,8 @@ use std::collections::HashMap;
 use std::io::{Cursor, Read};
 use byteorder::{LittleEndian, ReadBytesExt};
 use bytes::Buf;
-use sqlparser::ast::{AlterTableOperation, ColumnDef, Statement};
-use sqlparser::dialect::{GenericDialect, MySqlDialect};
-use sqlparser::parser::{Parser, ParserError};
-use common::binlog::column::column_type::SrcColumnType;
-use common::err::CResult;
-use crate::ast::query_parser::{QueryParser, TableInfo, TableInfoBuilder};
+use crate::ast::query_parser::{QueryParser, TableInfo};
 use crate::decoder::table_cache_manager::TableCacheManager;
-use crate::ext::decode_error_ext::decode_error_from;
 use crate::events::event_raw::HeaderRef;
 use crate::events::protocol::table_map_event::TableMapEvent;
 
@@ -34,7 +28,7 @@ pub const OVER_MAX_DBS_IN_EVENT_MTS: u32 = 254;
 pub const SYSTEM_CHARSET_MBMAXLEN: u8 = 3;
 pub const NAME_CHAR_LEN: u8 = 64;
 ///Field/table name length
-pub const NAME_LEN: u8 = (NAME_CHAR_LEN * SYSTEM_CHARSET_MBMAXLEN);
+pub const NAME_LEN: u8 = NAME_CHAR_LEN * SYSTEM_CHARSET_MBMAXLEN;
 
 /// Max number of possible extra bytes in a replication event compared to a
 /// packet (i.e. a query) sent from client to master; First, an auxiliary
@@ -421,9 +415,9 @@ pub struct QueryEvent {
 impl QueryEvent {
     pub fn parse_with_compress<'a>(
         cursor: &mut Cursor<&[u8]>,
-        mut header: HeaderRef,
+        header: HeaderRef,
         compatiable_percona: bool,
-        compress: bool,
+        _compress: bool,
         shard_context: LogContextRef,
     ) -> Result<QueryEvent, ReError> {
         let context = shard_context.borrow_mut();
@@ -529,7 +523,7 @@ impl QueryEvent {
 
     fn unpack_variables(
         raw_vars: &mut Cursor<&[u8]>,
-        compatiable_percona: bool) -> Result<Vec<QueryStatusVar>, ReError> {
+        _compatiable_percona: bool) -> Result<Vec<QueryStatusVar>, ReError> {
         let mut rs = Vec::<QueryStatusVar>::new();
         while raw_vars.has_remaining() {
             let it = query::parse_status_var_cursor(raw_vars);
@@ -560,10 +554,10 @@ impl LogEvent for QueryEvent {
 
     fn parse(
         cursor: &mut Cursor<&[u8]>,
-        mut header: HeaderRef,
+        header: HeaderRef,
         context: LogContextRef,
-        table_map: Option<&HashMap<u64, TableMapEvent>>,
-        table_cache_manager: Option<&TableCacheManager>,
+        _table_map: Option<&HashMap<u64, TableMapEvent>>,
+        _table_cache_manager: Option<&TableCacheManager>,
     ) -> Result<QueryEvent, ReError> {
         QueryEvent::parse_with_compress(cursor, header, false, false, context)
     }

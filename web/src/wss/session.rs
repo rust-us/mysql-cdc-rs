@@ -1,10 +1,9 @@
-use std::sync::{Arc, Mutex, RwLock};
+use std::sync::{Arc, Mutex};
 use binlog::binlog_server::BinlogServer;
 use common::config::BinlogConfig;
 use common::err::decode_error::ReError;
 use common::server::Server;
 use connection::binlog::binlog_subscribe::{BinlogSubscribe, SubscribeOptions};
-use connection::binlog::lifecycle::lifecycle::BinlogLifecycle;
 
 pub type WssSessionRef = Arc<Mutex<WssSession>>;
 
@@ -19,8 +18,8 @@ impl Default for WssSession {
     fn default() -> Self {
         let binlog_config = BinlogConfig::default();
 
-        let binlog_server = BinlogServer::new();
-        let binlog_subscribe= BinlogSubscribe::new(false, binlog_config,
+        let _binlog_server = BinlogServer::new();
+        let _binlog_subscribe= BinlogSubscribe::new(false, binlog_config,
                                                    SubscribeOptions::default());
 
         WssSession {
@@ -45,7 +44,7 @@ impl Server for WssSession {
         Ok(())
     }
 
-    async fn shutdown(&mut self, graceful: bool) -> Result<(), ReError> {
+    async fn shutdown(&mut self, _graceful: bool) -> Result<(), ReError> {
         println!("WSS Binlog shutdown");
 
         // self.binlog_server.shutdown(graceful).await?;

@@ -1,12 +1,13 @@
+#![allow(dead_code)]
+#![allow(static_mut_refs)]
+
 use std::collections::HashMap;
-use std::io::Read;
 use std::sync::{Arc, Mutex, RwLock};
 
 use mysql_common::Row;
 use num_enum::{IntoPrimitive, TryFromPrimitive};
 use once_cell::sync::OnceCell;
 use regex::Regex;
-use serde::Deserialize;
 
 use crate::err::CResult;
 use crate::err::decode_error::ReError;
@@ -150,7 +151,7 @@ impl Metadata {
     }
 
     pub fn insert_table(&mut self, table: Table) -> CResult<()> {
-        let mut c = self.catalog.entry(table.catalog_name.clone()).or_insert_with(|| {
+        let c = self.catalog.entry(table.catalog_name.clone()).or_insert_with(|| {
             Arc::new(RwLock::new(Catalog {
                 name: table.catalog_name.clone(),
                 schema: HashMap::new(),
@@ -206,7 +207,7 @@ impl Catalog {
 
     pub fn add_table(&mut self, table: Table) -> CResult<()> {
         match self.schema.get_mut(&table.name) {
-            Some(mut schema) => {
+            Some(schema) => {
                 // let tid = table.table_id;
                 let name = table.name.clone();
                 let mut schema = schema
@@ -344,7 +345,6 @@ pub fn try_parse_table(row: Row) -> Result<(Table, String, Vec<String>, Vec<Stri
     let is_materialized: i8 = row.get(i).ok_or_else(|| {
         ReError::OpMetadataErr("Parse Table: TABLES err, field IS_MATERIALIZED can not be null".into())
     })?;
-    i += 1;
     let table_id = i32::from_str_radix(table_id.as_str(), 10)
         .map_err(|_| {
             ReError::OpMetadataErr(format!(
@@ -387,7 +387,7 @@ pub fn try_parse_table(row: Row) -> Result<(Table, String, Vec<String>, Vec<Stri
 /// parse physical_table_name into schema name, table name, table id
 /// eg: physical_table_name: test##abc##32, schema name: test, table name: abc, table id: 32
 fn parse_physical_table_name(name: &str) -> CResult<(String, String, i32)> {
-    let reg = Regex::new(r"^([^#]+)##([^#]+)##(\d+)$").map_err(|e| {
+    let reg = Regex::new(r"^([^#]+)##([^#]+)##(\d+)$").map_err(|_e| {
         ReError::OpMetadataErr(format!(
             "parse_physical_table_name failed, input: {}", name
         ))
@@ -478,7 +478,7 @@ impl TryFrom<Row> for Column {
         // parse fields
         let (column_name, column_id) = match physical_column_name.split_once("##") {
             Some((column_name, column_id)) => {
-                (String::from(column_name), i32::from_str_radix(column_id, 10).map_err(|e| {
+                (String::from(column_name), i32::from_str_radix(column_id, 10).map_err(|_e| {
                     ReError::OpMetadataErr(format!(
                         "Parse Table: Columns err, field PHYSICAL_COLUMN_NAME: {} not illegal", &physical_column_name
                     ))
@@ -622,11 +622,9 @@ impl TryFrom<&str> for DistributeType {
 
 
 pub fn op_default_catalog() -> &'static String {
-    unsafe {
-        OP_DEFAULT_CATALOG_NAME.get_or_init(|| {
-            String::from("def")
-        })
-    }
+    OP_DEFAULT_CATALOG_NAME.get_or_init(|| {
+        String::from("def")
+    })
 }
 
 #[cfg(test)]

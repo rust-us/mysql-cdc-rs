@@ -65,9 +65,9 @@ impl LogEvent for UserVarEvent {
     fn parse(
         cursor: &mut Cursor<&[u8]>,
         header: HeaderRef,
-        context: LogContextRef,
-        table_map: Option<&HashMap<u64, TableMapEvent>>,
-        table_cache_manager: Option<&TableCacheManager>,
+        _context: LogContextRef,
+        _table_map: Option<&HashMap<u64, TableMapEvent>>,
+        _table_cache_manager: Option<&TableCacheManager>,
     ) -> Result<UserVarEvent, ReError> where Self: Sized {
         let name_len = cursor.read_u32::<LittleEndian>()?;
         let name = read_string(cursor, name_len as usize)?;

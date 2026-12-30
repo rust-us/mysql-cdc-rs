@@ -22,6 +22,7 @@ const BINLOG_MASTER_STATUS_COLUMN_FILENAME_INDEX: usize = 0;
 /// Position字段序号
 const BINLOG_MASTER_STATUS_COLUMN_POSITION_INDEX: usize = 1;
 /// GTID字段序号
+#[allow(dead_code)]
 const BINLOG_MASTER_STATUS_COLUMN_GTID_INDEX: usize = 4;
 
 /// SHOW BINARY LOGS 命令查询到的binlog信息表相关column的index
@@ -29,18 +30,21 @@ const BINLOG_MASTER_STATUS_COLUMN_GTID_INDEX: usize = 4;
 /// |--------|---------|---------|
 /// |binlog.001365|180 |       No|
 /// File字段序号
+#[allow(dead_code)]
 const BINLOG_SHOW_LOGS_COLUMN_LOG_NAME_INDEX: usize = 0;
 
 /// SHOW VARIABLES 命令查询结果相关column的index
 /// |Variable_name|Value|
 /// |-------------|-----|
 /// |server_id    |    1|
+#[allow(dead_code)]
 const SHOW_VARIABLES_COLUMN_VALUE_INDEX: usize = 1;
 
 /// SELECT @@xxx 命令查询结果相关column的index
 /// |@@global.binlog_checksum|
 /// |------------------------|
 /// |CRC32|
+#[allow(dead_code)]
 const SELECT_VARIABLES_COLUMN_VALUE_INDEX: usize = 0;
 
 #[derive(Debug)]

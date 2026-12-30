@@ -9,7 +9,7 @@ pub struct UnknownStrategyEvent {
 }
 
 impl WSSStrategy for UnknownStrategyEvent {
-    fn action(&mut self, rt: Arc<Runtime>) -> WResult<Option<String>> {
+    fn action(&mut self, _rt: Arc<Runtime>) -> WResult<Option<String>> {
         Ok(Some("Unknown".to_string()))
     }
 

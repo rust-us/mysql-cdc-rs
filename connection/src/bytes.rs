@@ -9,7 +9,7 @@ use crate::NULL_TERMINATOR;
 pub fn write_null_term_string(
     cursor: &mut Cursor<&mut Vec<u8>>,
     str: &String) -> Result<(), io::Error> {
-    cursor.write(str.as_bytes())?;
+    cursor.write_all(str.as_bytes())?;
     cursor.write_u8(NULL_TERMINATOR)?;
 
     Ok(())

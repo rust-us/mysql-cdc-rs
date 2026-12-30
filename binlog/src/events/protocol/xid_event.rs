@@ -42,9 +42,9 @@ impl LogEvent for XidLogEvent {
     fn parse(
         cursor: &mut Cursor<&[u8]>,
         header: HeaderRef,
-        context: LogContextRef,
-        table_map: Option<&HashMap<u64, TableMapEvent>>,
-        table_cache_manager: Option<&TableCacheManager>,
+        _context: LogContextRef,
+        _table_map: Option<&HashMap<u64, TableMapEvent>>,
+        _table_cache_manager: Option<&TableCacheManager>,
     ) -> Result<XidLogEvent, ReError> where Self: Sized {
         let xid = cursor.read_u64::<LittleEndian>()?;
 

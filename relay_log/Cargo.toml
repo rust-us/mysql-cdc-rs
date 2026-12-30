@@ -13,7 +13,6 @@ common = { workspace = true }
 binlog = { workspace = true }
 
 serde = { workspace = true }
-flatbuffers = { workspace = true }
 tokio = { workspace = true }
 async-trait ={ workspace = true }
 lazy_static = { workspace = true }

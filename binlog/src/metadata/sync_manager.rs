@@ -238,6 +238,7 @@ impl SyncStatistics {
 /// Batch synchronization coordinator for efficient bulk operations
 #[derive(Debug)]
 pub struct BatchCoordinator {
+    #[allow(dead_code)]
     sync_manager: Arc<SyncManager>,
     batch_size: usize,
     pending_operations: Arc<Mutex<Vec<String>>>,

@@ -1,0 +1,56 @@
+# 本地与 CI 使用的 MySQL 测试实例
+#
+# 默认启动 MySQL 8.0：
+#   docker compose up -d mysql80
+#
+# 验证 MySQL 5.7（在 Apple Silicon 上使用 amd64 镜像）：
+#   docker compose --profile mysql57 up -d mysql57
+services:
+  mysql80:
+    image: mysql:8.0
+    environment:
+      MYSQL_ROOT_PASSWORD: cdc_test_password
+      MYSQL_ROOT_HOST: "%"
+      MYSQL_DATABASE: cdc_test
+    command:
+      - --server-id=1
+      - --log-bin=mysql-bin
+      - --binlog-format=ROW
+      - --binlog-row-image=FULL
+      - --binlog-checksum=CRC32
+      - --binlog-row-metadata=MINIMAL
+      - --gtid-mode=ON
+      - --enforce-gtid-consistency=ON
+    ports:
+      - "${CDC_MYSQL80_PORT:-33306}:3306"
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h127.0.0.1 -uroot -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 2s
+      timeout: 3s
+      retries: 45
+      start_period: 10s
+
+  mysql57:
+    image: mysql:5.7
+    platform: linux/amd64
+    profiles: ["mysql57"]
+    environment:
+      MYSQL_ROOT_PASSWORD: cdc_test_password
+      MYSQL_ROOT_HOST: "%"
+      MYSQL_DATABASE: cdc_test
+    command:
+      - --server-id=1
+      - --log-bin=mysql-bin
+      - --binlog-format=ROW
+      - --binlog-row-image=FULL
+      - --binlog-checksum=CRC32
+      - --gtid-mode=ON
+      - --enforce-gtid-consistency=ON
+    ports:
+      - "${CDC_MYSQL57_PORT:-33307}:3306"
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h127.0.0.1 -uroot -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 2s
+      timeout: 3s
+      retries: 45
+      start_period: 10s

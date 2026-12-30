@@ -47,14 +47,14 @@ pub const FLAGS_OFFSETN: i32 = 17;
 pub const EXTRA_ROW_INFO_LEN_OFFSET: u8 = 0;
 pub const EXTRA_ROW_INFO_FORMAT_OFFSET: u8 = 1;
 pub const EXTRA_ROW_INFO_HDR_BYTES: u8 = 2;
-pub const EXTRA_ROW_INFO_MAX_PAYLOAD: u8 = (255 - EXTRA_ROW_INFO_HDR_BYTES);
+pub const EXTRA_ROW_INFO_MAX_PAYLOAD: u8 = 255 - EXTRA_ROW_INFO_HDR_BYTES;
 
 /// event-specific post-header sizes where 3.23, 4.x and 5.0 agree.
 /// 11 byte
-pub const QUERY_HEADER_MINIMAL_LEN: u8 = (4 + 4 + 1 + 2);
+pub const QUERY_HEADER_MINIMAL_LEN: u8 = 4 + 4 + 1 + 2;
 /// where 5.0 differs: 2 for len of N-bytes vars.
 /// 13 byte
-pub const QUERY_HEADER_LEN: u8 = (QUERY_HEADER_MINIMAL_LEN + 2);
+pub const QUERY_HEADER_LEN: u8 = QUERY_HEADER_MINIMAL_LEN + 2;
 
 pub trait LogEvent {
 

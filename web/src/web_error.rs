@@ -26,7 +26,7 @@ impl Display for WebError {
                 write!(f, "{}", s)
             }
             WebError::Abort => write!(f, "Operation aborted"),
-            WebError::Serialization(s) => write!(f, "Serialization failure, retry transaction"),
+            WebError::Serialization(_s) => write!(f, "Serialization failure, retry transaction"),
             WebError::ReadOnly => write!(f, "Read-only transaction"),
         }
     }

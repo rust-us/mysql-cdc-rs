@@ -1,3 +1,5 @@
+#![allow(dead_code)]
+
 pub(crate) const CLIENT_LONG_PASSWORD: u64 = 0x0000_0001;
 
 /// Send found rows instead of affected rows in EOF_Packet.

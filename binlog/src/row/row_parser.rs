@@ -1,5 +1,5 @@
 use std::collections::HashMap;
-use std::io::{Cursor, ErrorKind, Read, Seek, SeekFrom};
+use std::io::{Cursor, ErrorKind, Read};
 use byteorder::{LittleEndian, ReadBytesExt};
 use bytes::Buf;
 use tracing::error;
@@ -49,7 +49,7 @@ pub fn parse_head(cursor: &mut Cursor<&[u8]>, post_header_len:u8)
     };
 
     let flags = cursor.read_u16::<LittleEndian>()?;
-    let f = Flags::from(flags);
+    let _f = Flags::from(flags);
 
     let (extra_data_length, extra_data, version) = if post_header_len == ROWS_HEADER_LEN_V2 {
         let extra_data_length = cursor.read_u16::<LittleEndian>()?;

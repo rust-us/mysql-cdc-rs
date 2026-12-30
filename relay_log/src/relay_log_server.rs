@@ -93,6 +93,7 @@ impl RelayLogServer {
     /// Receiver端异常close()后，只是半关闭状态，Receiver端仍然可以继续读取可能已经缓冲在通道中的消息，
     /// close()只能保证Sender端无法再发送普通的消息，但Permit或OwnedPermit仍然可以向通道发送消息。
     /// 只有通道已空且所有Sender端(包括Permit和OwnedPermit)都已经关闭的情况下，recv()才会返回None，此时代表通道完全关闭。
+    #[allow(dead_code)]
     fn try_recv_event(&self, mut rx: Receiver<BinlogEvent>) {
         loop {
             match rx.try_recv() {

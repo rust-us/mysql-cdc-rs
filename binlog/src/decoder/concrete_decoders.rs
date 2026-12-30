@@ -17,11 +17,9 @@ use crate::events::protocol::query_event::QueryEvent;
 use crate::events::protocol::stop_event::StopEvent;
 use crate::events::protocol::rotate_event::RotateEvent;
 use crate::events::protocol::int_var_event::IntVarEvent;
-use crate::events::protocol::slave_event::SlaveEvent;
 use crate::events::protocol::user_var_event::UserVarEvent;
 use crate::events::protocol::format_description_log_event::FormatDescriptionEvent;
 use crate::events::protocol::xid_event::XidLogEvent;
-use crate::events::protocol::ignorable_log_event::IgnorableLogEvent;
 use crate::events::protocol::write_rows_v12_event::WriteRowsEvent;
 use crate::events::protocol::update_rows_v12_event::UpdateRowsEvent;
 use crate::events::protocol::delete_rows_v12_event::DeleteRowsEvent;
@@ -31,9 +29,8 @@ use crate::events::protocol::anonymous_gtid_log_event::AnonymousGtidLogEvent;
 
 // Import parser functions
 use crate::decoder::event_decoder_impl::{
-    parse_load, parse_create_file, parse_append_block, parse_exec_load, 
-    parse_delete_file, parse_new_load, parse_rand, parse_begin_load_query,
-    parse_execute_load_query, parse_incident, parse_heartbeat, parse_row_query
+    parse_rand, parse_begin_load_query,
+    parse_execute_load_query, parse_row_query
 };
 
 // Additional imports for I/O operations

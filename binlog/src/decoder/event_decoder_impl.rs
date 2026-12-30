@@ -1,22 +1,17 @@
-use lazy_static::lazy_static;
 use nom::{
     bytes::complete::take,
     combinator::map,
     IResult,
-    multi::{many0, many1, many_m_n},
+    multi::{many0, many_m_n},
     number::complete::{le_u16, le_u32, le_u64, le_u8},
     sequence::tuple,
-};
-use std::{
-    collections::HashMap,
-    sync::{Arc, Mutex},
 };
 use crate::{
     events::binlog_event::BinlogEvent,
     events::event_header::Header,
     utils::{extract_string, read_null_term_string, read_variable_len_string},
 };
-use crate::events::{DupHandlingFlags, EmptyFlags, IncidentEventType, OptFlags, query, UserVarType};
+use crate::events::{DupHandlingFlags, EmptyFlags, IncidentEventType, OptFlags, query};
 use crate::events::event_raw::HeaderRef;
 use crate::events::protocol::format_description_log_event::LOG_EVENT_HEADER_LEN;
 

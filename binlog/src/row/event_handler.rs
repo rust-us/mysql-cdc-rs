@@ -1,7 +1,7 @@
 use std::sync::Arc;
 use async_trait::async_trait;
 use common::err::decode_error::ReError;
-use crate::row::row_data::{RowData, UpdateRowData};
+use crate::row::row_data::RowData;
 use crate::events::protocol::table_map_event::TableMapEvent;
 
 /// Trait for handling row-level events in binlog parsing
@@ -16,19 +16,19 @@ pub trait RowEventHandler: Send + Sync {
     fn on_row_delete(&self, table: &TableMapEvent, row: &RowData) -> Result<(), ReError>;
     
     /// Called when processing starts for a table
-    fn on_table_start(&self, table: &TableMapEvent) -> Result<(), ReError> {
+    fn on_table_start(&self, _table: &TableMapEvent) -> Result<(), ReError> {
         // Default implementation does nothing
         Ok(())
     }
     
     /// Called when processing ends for a table
-    fn on_table_end(&self, table: &TableMapEvent) -> Result<(), ReError> {
+    fn on_table_end(&self, _table: &TableMapEvent) -> Result<(), ReError> {
         // Default implementation does nothing
         Ok(())
     }
     
     /// Called when an error occurs during row processing
-    fn on_error(&self, table: &TableMapEvent, error: &ReError) -> Result<(), ReError> {
+    fn on_error(&self, _table: &TableMapEvent, error: &ReError) -> Result<(), ReError> {
         // Default implementation propagates the error
         Err(ReError::String(format!("Row processing error: {:?}", error)))
     }
@@ -47,19 +47,19 @@ pub trait AsyncRowEventHandler: Send + Sync {
     async fn on_row_delete_async(&self, table: &TableMapEvent, row: &RowData) -> Result<(), ReError>;
     
     /// Called when processing starts for a table (async)
-    async fn on_table_start_async(&self, table: &TableMapEvent) -> Result<(), ReError> {
+    async fn on_table_start_async(&self, _table: &TableMapEvent) -> Result<(), ReError> {
         // Default implementation does nothing
         Ok(())
     }
     
     /// Called when processing ends for a table (async)
-    async fn on_table_end_async(&self, table: &TableMapEvent) -> Result<(), ReError> {
+    async fn on_table_end_async(&self, _table: &TableMapEvent) -> Result<(), ReError> {
         // Default implementation does nothing
         Ok(())
     }
     
     /// Called when an error occurs during row processing (async)
-    async fn on_error_async(&self, table: &TableMapEvent, error: &ReError) -> Result<(), ReError> {
+    async fn on_error_async(&self, _table: &TableMapEvent, error: &ReError) -> Result<(), ReError> {
         // Default implementation propagates the error
         Err(ReError::String(format!("Async row processing error: {:?}", error)))
     }
@@ -249,7 +249,7 @@ impl RowEventHandler for LoggingRowEventHandler {
         Ok(())
     }
     
-    fn on_row_update(&self, table: &TableMapEvent, before: &RowData, after: &RowData) -> Result<(), ReError> {
+    fn on_row_update(&self, table: &TableMapEvent, before: &RowData, _after: &RowData) -> Result<(), ReError> {
         if self.should_process(table) {
             tracing::info!(
                 "UPDATE {}.{}: {} columns",

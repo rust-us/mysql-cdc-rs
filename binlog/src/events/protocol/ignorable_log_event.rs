@@ -26,8 +26,8 @@ impl LogEvent for IgnorableLogEvent {
         self.header.get_event_length() as i32
     }
 
-    fn parse(cursor: &mut Cursor<&[u8]>, header: HeaderRef, context: LogContextRef, table_map: Option<&HashMap<u64, TableMapEvent>>,
-             table_cache_manager: Option<&TableCacheManager>,) -> Result<Self, ReError> where Self: Sized {
+    fn parse(cursor: &mut Cursor<&[u8]>, header: HeaderRef, _context: LogContextRef, _table_map: Option<&HashMap<u64, TableMapEvent>>,
+             _table_cache_manager: Option<&TableCacheManager>,) -> Result<Self, ReError> where Self: Sized {
         let checksum = cursor.read_u32::<LittleEndian>()?;
 
         header.borrow_mut().update_checksum(checksum);

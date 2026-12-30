@@ -7,6 +7,7 @@ use crate::binlog::binlog_events::BinlogEvents;
 use crate::binlog::reg::FunctionRegistry;
 
 const END_OF_ELAPSED_TIME :&str = "end_of_elapsed_time";
+#[allow(dead_code)]
 const ADD_RECEIVES_BYTES:&str = "add_receives_bytes";
 
 // pub type BinlogEventsWrapperRef = Arc<RefCell<BinlogEventsWrapper>>;
@@ -30,6 +31,7 @@ pub struct BinlogEventsHolder {
 }
 
 pub struct BinlogEventsWrapperIter {
+    #[allow(dead_code)]
     index: usize,
 
     binlogs: Arc<RefCell<BinlogEvents>>,
@@ -91,7 +93,7 @@ impl BinlogEventsHolder {
 }
 
 /// 事件函数
-fn end_of_elapsed_time(mut wrapper: BinlogEventsHolderRef, x: usize) -> bool {
+fn end_of_elapsed_time(wrapper: BinlogEventsHolderRef, _x: usize) -> bool {
     wrapper.borrow_mut().update_end_of_elapsed_time();
 
     true
@@ -114,6 +116,7 @@ impl BinlogEventsWrapperIter {
     }
 
     /// 获取接受到的流量总大小
+    #[allow(dead_code)]
     fn get_receives_bytes(&self) -> usize {
         self.binlogs.borrow().get_receives_bytes()
     }

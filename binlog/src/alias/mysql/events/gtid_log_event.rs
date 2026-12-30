@@ -81,7 +81,7 @@ impl GtidLogEvent {
 
         let lt_type = cursor.read_u8()?;
 
-        let (last_committed, sequence_number, checksum) = match (lt_type == LOGICAL_TIMESTAMP_TYPE_CODE) {
+        let (last_committed, sequence_number, checksum) = match lt_type == LOGICAL_TIMESTAMP_TYPE_CODE {
             true => {
                 let last_committed = cursor.read_i64::<LittleEndian>()?;
                 let sequence_number = cursor.read_i64::<LittleEndian>()?;
@@ -140,9 +140,9 @@ impl LogEvent for GtidLogEvent {
     }
 
     fn parse(cursor: &mut Cursor<&[u8]>,
-             header: HeaderRef, context: LogContextRef,
-             table_map: Option<&HashMap<u64, TableMapEvent>>,
-             table_cache_manager: Option<&TableCacheManager>,) -> Result<Self, ReError> where Self: Sized {
+             header: HeaderRef, _context: LogContextRef,
+             _table_map: Option<&HashMap<u64, TableMapEvent>>,
+             _table_cache_manager: Option<&TableCacheManager>,) -> Result<Self, ReError> where Self: Sized {
         let (
             flags,
             source_id,

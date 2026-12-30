@@ -2,9 +2,7 @@ use std::collections::HashMap;
 use std::future::Future;
 use std::sync::{Arc, RwLock};
 use std::task::{Context, Poll, RawWaker, RawWakerVTable, Waker};
-use common::structure::queue::{Queue};
 use ringbuffer::{AllocRingBuffer, RingBuffer};
-use serde::Serialize;
 use tracing::debug;
 use common::err::CResult;
 
@@ -129,7 +127,7 @@ impl <T> QueueManager<T> {
         }
 
         let ring_buffer_maybe = self.queue_maps.get(&binlog_reader_id);
-        if let Some(mut ring_buffer_arc) = ring_buffer_maybe {
+        if let Some(ring_buffer_arc) = ring_buffer_maybe {
             return Some(ring_buffer_arc.clone());
         }
 
@@ -209,11 +207,10 @@ impl<T> QueueRingBuffer<T> {
 mod test {
     use tracing::debug;
     use common::log::tracing_factory::TracingFactory;
-    use common::structure::queue::{Queue};
     use crate::events::binlog_event::BinlogEvent;
     use crate::events::event_header::Header;
     use crate::events::protocol::xid_event::XidLogEvent;
-    use crate::relay_log::queue_manager::{QueueManager, QueueManagerOptions, QueueRingBufferBlocked};
+    use crate::relay_log::queue_manager::{QueueManager, QueueManagerOptions};
 
     #[test]
     fn test_cap() {
@@ -259,7 +256,6 @@ mod test {
             for i in 0..8 {
                 let e = BinlogEvent::XID(XidLogEvent::new(Header::default(), i));
                 let rs = queue.push(e);
-                total_count += 1;
 
                 assert!(rs.is_ok());
                 assert!(!rs.unwrap());

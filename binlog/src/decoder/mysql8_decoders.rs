@@ -5,11 +5,9 @@ use crate::b_type::LogEventType;
 use crate::events::binlog_event::BinlogEvent;
 use crate::events::event_raw::HeaderRef;
 use crate::events::log_context::LogContextRef;
-use crate::events::declare::log_event::LogEvent;
 use crate::decoder::table_cache_manager::TableCacheManager;
 use crate::decoder::event_decoder_registry::{EventDecoder, DecoderPriority};
 use crate::events::protocol::table_map_event::TableMapEvent;
-use crate::events::event_header::Header;
 
 /// Decoder for PARTIAL_UPDATE_ROWS_EVENT (MySQL 8.0+)
 ///
@@ -264,6 +262,7 @@ pub fn register_mysql8_decoders(registry: &crate::decoder::event_decoder_registr
 mod tests {
     use super::*;
     use crate::decoder::event_decoder_registry::EventDecoderRegistry;
+    use crate::events::event_header::Header;
 
     #[test]
     fn test_mysql8_decoder_registration() {

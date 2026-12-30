@@ -1,6 +1,6 @@
 use std::fmt::{Debug, Formatter};
 use std::fs::OpenOptions;
-use std::io::{Cursor, Write};
+use std::io::Cursor;
 
 use byteorder::{LittleEndian, ReadBytesExt, WriteBytesExt};
 use memmap2::{MmapMut, MmapOptions};
@@ -28,7 +28,7 @@ impl SegmentEntryPosition {
     /// 初始化
     pub fn new(file_path: &str, max_entries: u32) -> CResult<Self> {
         let entry_count: u32 = 0;
-        let mut position_info: Vec<u64> = vec![0; max_entries as usize];
+        let position_info: Vec<u64> = vec![0; max_entries as usize];
 
         let len = 4 + max_entries * 8;
         let bytes_buffer: Vec<u8> = vec![0; len as usize];

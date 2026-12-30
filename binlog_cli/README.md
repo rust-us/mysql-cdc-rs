@@ -1,359 +1,252 @@
 # Binlog CLI 操作手册
 
-MySQL Binlog 解析工具，使用 Rust 实现的高性能 binlog 读取和解析工具。
+`binlog_cli` 是 mysql-cdc-rs 的命令行入口：连接 MySQL，订阅 binlog，解析为 `RelayLog`，写入本地中继日志 segment，投递到下游 Sink，并持久化 binlog 位点用于断点续传。
 
 ## 功能特性
 
 - 实时读取 MySQL binlog 事件
-- 支持多种输出格式 (YAML/JSON)
-- 支持配置文件和命令行参数
-- 内存使用控制
-- 调试模式支持
-- 跨平台支持
+- 按 `db#table` 写入本地中继日志 segment 文件（CRC32 校验 + mmap 位置索引）
+- 下游 Sink 支持 stdout、JSON Lines 文件、null
+- checkpoint 原子写入与断点续传
+- 主库心跳、空闲存活检测、socket 读超时与 Ctrl+C 优雅停机
+- SSL/TLS 连接选项
+- `--debug` 调试输出，支持 YAML/JSON 格式
+
+## 环境要求
+
+- Rust nightly 工具链，使用仓库根目录 `rust-toolchain.toml` 锁定的版本
+- MySQL 5.7+ 或 MySQL 8.0+
+- 复制用户需要 `REPLICATION SLAVE`、`REPLICATION CLIENT` 权限
+- MySQL 需开启 binlog（`log_bin=ON`、`binlog_format=ROW`）
 
 ## 安装和使用
 
-### 开发环境使用 (打包前)
+### 开发环境构建与运行
 
-#### 前置要求
-- Rust 1.70+ 
-- MySQL 5.7+ 或 MySQL 8.0+
-
-#### 编译和运行
 ```bash
-# 克隆项目
-git clone <repository-url>
-cd <project-directory>
+# 编译 CLI
+cargo build --release -p binlog_cli
 
-# 编译项目
-cargo build --release
+# 查看帮助
+./target/release/binlog_cli --help
 
-# 运行 CLI 工具
-cargo run --bin binlog_cli -- [OPTIONS]
-
-# 或者直接运行编译后的二进制文件
-./target/release/binlog_cli [OPTIONS]
+# 开发模式直接运行
+cargo run -p binlog_cli -- --help
 ```
 
-### 生产环境使用 (打包后)
+### 生产环境安装
 
-#### 安装
 ```bash
-# 方式1: 从 release 下载预编译二进制文件
-wget https://github.com/your-repo/releases/download/v0.0.3/binlog_cli-linux-x86_64.tar.gz
-tar -xzf binlog_cli-linux-x86_64.tar.gz
+# 从 release 下载预编译二进制后
 chmod +x binlog_cli
 sudo mv binlog_cli /usr/local/bin/
 
-# 方式2: 使用 cargo 安装
-cargo install binlog_cli
-
-# 方式3: 本地编译安装
+# 或本地编译安装
 cargo install --path ./binlog_cli
-```
 
-#### 验证安装
-```bash
+# 验证安装
 binlog_cli --version
 ```
 
 ## 命令行选项
 
-### 帮助信息
-```bash
-# 查看帮助
-binlog_cli -h
-binlog_cli --help
-
-# 输出示例:
-MySQL binlog tool impl with Rust
-
-Usage: binlog_cli [OPTIONS]
+```text
+Usage: binlog_cli [OPTIONS] [COMMAND]
 
 Options:
-  -c, --config <FILE>           Path to loaded configuration file
-  -d, --debug                   Enable debug mode
-  -f, --format <FORMAT>         Output format: [yaml | json], default yaml
-      --host <HOST>             MySQL host
-      --port <PORT>             MySQL port [1-65535]
-  -u, --username <USERNAME>     MySQL username  
-  -p, --password <PASSWORD>     MySQL password
-      --stop                    Shut down binlog cli
-  -h, --help                    Print help
-  -V, --version                 Print version
+  -c, --config <FILE>
+          Path to loaded configuration file
+      --stop
+          shut down binlog cli（当前实现直接退出当前进程）
+  -d, --debug
+          enable debug mode
+  -f, --format <FORMAT>
+          output format: [yaml | json], default Yaml
+      --host <host>
+          mysql host
+      --port <port>
+          mysql port, [1-65535]
+  -u, --username <username>
+          mysql username
+  -p, --password <password>
+          mysql password
+      --read-timeout-ms <READ_TIMEOUT_MS>
+          socket read timeout in ms for binlog streaming, controls shutdown latency (0 = driver default) [default: 1000]
+      --heartbeat-interval-secs <HEARTBEAT_INTERVAL_SECS>
+          master heartbeat interval in seconds for idle liveness detection (0 = disable) [default: 30]
+      --server-id <SERVER_ID>
+          replica server id, must be non-zero to keep streaming [default: 65535]
+      --ssl-mode <SSL_MODE>
+          ssl mode: [DISABLED | IF_AVAILABLE | REQUIRED | VERIFY_CA | VERIFY_IDENTITY] [default: DISABLED]
+      --ssl-root-cert <FILE>
+          CA root certificate path (.pem/.der)
+      --ssl-client-pkcs12 <FILE>
+          client certificate path (pkcs12)
+      --ssl-client-pkcs12-password <PASSWORD>
+          client certificate password
+      --sink <SINK>
+          downstream sink: [stdout | file | null], default stdout [default: stdout]
+      --sink-file <FILE>
+          json-lines output file, required when --sink=file
+      --pipeline-capacity <PIPELINE_CAPACITY>
+          bounded pipeline queue capacity (backpressure) [default: 1024]
+      --print-events
+          print each binlog event
+      --checkpoint-interval <CHECKPOINT_INTERVAL>
+          persist binlog position every N events (0 = disable) [default: 1000]
+      --no-resume
+          ignore existing checkpoint, start from configured position
+  -h, --help
+          Print help
+  -V, --version
+          Print version
 ```
 
-### 版本信息
-```bash
-binlog_cli -V
-binlog_cli --version
-# 输出: cdc-cli 0.0.3
-```
+命令行参数优先级高于配置文件。`--format` 只影响 `--debug` 模式下的详细事件打印；数据输出始终是 JSON Lines。
 
 ## 使用方式
 
 ### 1. 使用命令行参数连接数据库
 
-#### 基本连接
 ```bash
-# 连接本地 MySQL
-binlog_cli --host localhost --port 3306 -u root -p your_password
+# 输出到标准输出
+binlog_cli --host 127.0.0.1 --port 3306 -u root -p your_password
 
-# 连接远程 MySQL， 读取 Binlog 信息
-binlog_cli --host 192.168.1.100 --port 3306 -u root -p your_password
+# 输出 JSON Lines 到文件，并每 100 个事件写一次位点
+binlog_cli --host 127.0.0.1 --port 3306 -u root -p your_password \
+  --sink file --sink-file ./cdc.jsonl --checkpoint-interval 100
 
-╔╦╗╔═╗ ╔═╗╔╦╗╦
- ║ ╠═╣ ║   ║ ║
- ╩ ╩ ╩ ╚═╝ ╩ ╩═╝ Rust MySQL Binlog CLI v0.0.3
-
-CliClient start
-BinlogServer start
-BinlogSubscribe start
-["RotateEvent" 1], pos 0 in binlog.000062
-
-["FormatDescriptionEvent" 2], pos 126 in binlog.000062
-
-["PreviousGtidsLogEvent" 3], pos 157 in binlog.000062
-
-["AnonymousGtidLogEvent" 4], pos 234 in binlog.000062
-
-["QueryEvent" 5], pos 344 in binlog.000062
-
-["AnonymousGtidLogEvent" 6], pos 421 in binlog.000062
-
-["QueryEvent" 7], pos 563 in binlog.000062
-
-["RotateEvent" 8], pos 0 in binlog.000063
-
-["FormatDescriptionEvent" 9], pos 126 in binlog.000063
-
-["PreviousGtidsLogEvent" 10], pos 157 in binlog.000063
-
-["RotateEvent" 11], pos 0 in binlog.000064
-
-["FormatDescriptionEvent" 12], pos 126 in binlog.000064
-
-["PreviousGtidsLogEvent" 13], pos 157 in binlog.000064
-
-binlog 读取完成，耗时：97ms， 收包总大小 1.01 KB bytes.
-load_read_ptr: [13], pos 157 in binlog.000064
-Binlog CLI started successfully
+# 调试模式查看事件详情
+binlog_cli -d --format json --host 127.0.0.1 --port 3306 -u root -p your_password
 ```
 
-#### 启用调试模式
-```bash
-# 调试模式 + YAML 输出
-binlog_cli -d --host localhost --port 3306 -u root -p your_password
-
-# 调试模式 + JSON 输出
-binlog_cli -d -f json --host localhost --port 3306 -u root -p your_password
-```
-
-#### 指定输出格式
-```bash
-# YAML 格式输出 (默认)
-binlog_cli -f yaml --host localhost --port 3306 -u root -p your_password
-
-# JSON 格式输出
-binlog_cli -f json --host localhost --port 3306 -u root -p your_password
-```
+启动后会打印连接与起始位点信息，并在收到 Ctrl+C 后刷写剩余事件、写入 checkpoint 并退出。
 
 ### 2. 使用配置文件
 
-#### 创建配置文件
-首先创建配置文件 `conf/replayer.toml`:
+未传 `--config` 时默认读取当前目录的 `conf/replayer.toml`，文件不存在时使用默认配置。配置模板见 `examples/config_template.toml`。
 
-```toml
-[base]
-log_dir = "./logs"
-
-[binlog]
-host = "localhost"
-port = 3306
-username = "root"
-password = "your_password"
-server_id = 1001
-```
-
-#### 使用配置文件运行
 ```bash
-# 使用默认配置文件 (conf/replayer.toml)
+# 使用默认配置文件
 binlog_cli
 
-# 指定配置文件路径
-binlog_cli -c /path/to/your/config.toml
+# 指定配置文件
+binlog_cli -c /path/to/config.toml
 
-# 配置文件 + 调试模式
-binlog_cli -d -c conf/replayer.toml
+# 配置文件 + 命令行覆盖
+binlog_cli -c conf/replayer.toml --host 127.0.0.1 --sink file --sink-file ./out.jsonl
 ```
 
-### 3. 混合使用 (配置文件 + 命令行参数)
-
-命令行参数会覆盖配置文件中的相应设置:
-
-```bash
-# 使用配置文件，但覆盖主机地址
-binlog_cli -c conf/replayer.toml --host 192.168.1.200
-
-# 使用配置文件，但覆盖端口和用户名
-binlog_cli -c conf/replayer.toml --port 3307 -u admin
-```
-
-## 输出示例
-
-### YAML 格式输出
-```yaml
-event_type: WriteRows
-timestamp: 2024-01-15T10:30:45Z
-database: test_db
-table: users
-data:
-  - id: 1
-    name: "John Doe"
-    email: "john@example.com"
-```
-
-### JSON 格式输出
-```json
-{
-  "event_type": "WriteRows",
-  "timestamp": "2024-01-15T10:30:45Z",
-  "database": "test_db",
-  "table": "users",
-  "data": [
-    {
-      "id": 1,
-      "name": "John Doe",
-      "email": "john@example.com"
-    }
-  ]
-}
-```
-
-## 常见使用场景
-
-### 1. 数据同步监控
-```bash
-# 实时监控数据变更
-binlog_cli -f json --host prod-mysql --port 3306 -u replication -p password > changes.log
-```
-
-### 2. 数据审计
-```bash
-# 记录所有数据变更用于审计
-binlog_cli -d -f yaml -c audit.toml | tee audit.log
-```
-
-### 3. 开发调试
-```bash
-# 开发环境调试数据变更
-binlog_cli -d --host localhost --port 3306 -u root -p dev_password
-```
-
-## 故障排除
-
-### 常见错误
-
-1. **连接失败**
-   ```bash
-   Error: Failed to connect to MySQL server
-   ```
-   - 检查主机地址、端口、用户名和密码
-   - 确保 MySQL 服务正在运行
-   - 检查网络连接
-
-2. **权限不足**
-   ```bash
-   Error: Access denied for user
-   ```
-   - 确保用户具有 REPLICATION SLAVE 权限
-   - 检查用户密码是否正确
-
-3. **Binlog 未启用**
-   ```bash
-   Error: Binary logging is not enabled
-   ```
-   - 在 MySQL 配置中启用 binlog
-   - 重启 MySQL 服务
-
-### 调试技巧
-
-1. **启用调试模式**
-   ```bash
-   binlog_cli -d [other options]
-   ```
-
-2. **检查配置**
-   ```bash
-   # 查看加载的配置信息
-   binlog_cli -d -c conf/replayer.toml
-   ```
-
-3. **查看日志**
-   ```bash
-   # 日志文件位置 (默认: ./logs/)
-   tail -f logs/binlog_cli.log
-   ```
-
-## 性能优化
-
-### 内存使用控制
-```bash
-# 限制最大内存使用 (未来版本支持)
-binlog_cli --max-memory 1GB --host localhost -u root -p password
-```
-
-### 批处理模式
-```bash
-# 批量处理历史数据
-binlog_cli -f json --host localhost -u root -p password > historical_data.json
-```
-
-## 配置文件详解
-
-完整的配置文件示例:
+配置字段：
 
 ```toml
+app_name = "cdc-cli"
+
 [base]
 log_dir = "./logs"
 
 [binlog]
-host = "localhost"
+host = "127.0.0.1"
 port = 3306
 username = "root"
 password = "your_password"
-server_id = 1001
-# 可选配置
-# start_file = "mysql-bin.000001"
-# start_position = 4
-# database_filter = ["db1", "db2"]
-# table_filter = ["table1", "table2"]
+payload_buffer_size = 4194304
+# 可选：断点续传起点
+# file = "mysql-bin.000001"
+# position = 4
+# read_timeout_millis = 1000
+# heartbeat_interval_secs = 30
+# server_id = 65535
+
+# 可选：SSL/TLS
+# [binlog.ssl]
+# mode = "VERIFY_CA"
+# root_cert_path = "/path/to/ca.pem"
+# client_pkcs12_path = "/path/to/client.p12"
+# client_pkcs12_password = "secret"
+
+# 以下两节当前仅用于兼容配置结构，CLI 暂未使用
+[rc_mysql]
+addr = ["127.0.0.1:3001"]
+username = "root"
+password = "unused"
+
+[rc_metadata]
+addr = "127.0.0.1:3306"
+username = "root"
+password = "unused"
+database = "hdb_meta"
 ```
 
-## 开发和贡献
+### 3. 断点续传
 
-### 本地开发
+- 中继日志目录为 `${base.log_dir}/relay_log`
+- 位点文件为 `${base.log_dir}/relay_log/checkpoint.json`
+- 默认每 1000 个事件写一次位点，`--checkpoint-interval 0` 关闭位点持久化
+- 默认启动时读取 checkpoint 并设置起始位点；`--no-resume` 忽略已有 checkpoint
+- 位点写入使用“临时文件 + rename”原子替换
+
 ```bash
-# 运行测试
-cargo test
+# 首次运行
+binlog_cli -c config.toml --sink file --sink-file cdc.jsonl
 
-# 运行 clippy 检查
-cargo clippy
+# 重启后自动从 checkpoint 续传
+binlog_cli -c config.toml --sink file --sink-file cdc.jsonl
 
-# 格式化代码
-cargo fmt
-
-# 运行开发版本
-cargo run --bin binlog_cli -- -d --host localhost -u root -p password
+# 忽略 checkpoint，从配置中的 file/position 重新开始
+binlog_cli -c config.toml --no-resume
 ```
 
-### 构建发布版本
+### 4. 下游输出
+
 ```bash
-# 构建优化版本
-cargo build --release
-
-# 构建所有平台版本 (需要交叉编译工具)
-cargo build --release --target x86_64-unknown-linux-gnu
-cargo build --release --target x86_64-pc-windows-gnu
-cargo build --release --target x86_64-apple-darwin
+binlog_cli --sink stdout
+binlog_cli --sink file --sink-file ./cdc.jsonl
+binlog_cli --sink null
 ```
+
+输出为 JSON Lines，一行一条 `RelayLog`，格式如下：
+
+```json
+{"index":1,"log":{"src_type":"Mysql","event_log_pos":3883,"event_name":"WriteRowsEvent","database_name":"cdc_e2e","table_name":"t_order","columns":[{"column_type":"Long","column_name":""},{"column_type":"String","column_name":""},{"column_type":"Long","column_name":""}],"relay_command":{"Insert":[{"values":[{"Int":1},{"String":"alpha"},{"Int":100}]}]}}}
+```
+
+字段说明：
+
+- `index`: 中继日志自增索引，可作为下游幂等键
+- `log.event_log_pos`: binlog 事件结束位点
+- `log.src_type` / `event_name` / `database_name` / `table_name`
+- `log.columns`: 列类型与列名，列名依赖源库列元数据或 DDL 缓存
+- `log.relay_command`: `Insert` / `Update` / `Delete`，以及 DDL 命令占位（DDL 尚在开发中）
+- 该记录对应本地中继日志 segment 中的一条持久化记录
+
+### 5. SSL/TLS
+
+```bash
+binlog_cli --host 10.0.0.5 -u cdc -p password \
+  --ssl-mode VERIFY_CA \
+  --ssl-root-cert /etc/mysql/ca.pem
+```
+
+`--ssl-mode` 支持 `DISABLED`、`IF_AVAILABLE`、`REQUIRED`、`VERIFY_CA`、`VERIFY_IDENTITY`。配置文件中通过 `[binlog.ssl]` 设置同一组选项。
+
+## 测试
+
+```bash
+# 编译与单元测试
+cargo test --workspace
+
+# 真实 MySQL 集成测试（需要 Docker 或 CDC_TEST_MYSQL_HOST 环境变量）
+./scripts/test-integration-mysql.sh
+
+# 端到端冒烟测试（MySQL DML -> 中继日志 -> JSONL -> checkpoint -> 断点续传）
+./scripts/e2e-cdc.sh
+```
+
+## 常见问题
+
+1. **连接失败**：确认 MySQL 地址、端口、用户名、密码正确，并开启 binlog。
+2. **权限不足**：复制用户需要 `REPLICATION SLAVE` 与 `REPLICATION CLIENT` 权限。
+3. **收不到新事件**：确认 `--server-id` 非 0，且源库 `binlog_format=ROW`。
+4. **空闲后退出**：默认心跳间隔 30 秒，持续收不到数据会触发空闲存活检测；本地调试可增大 `--heartbeat-interval-secs` 或设为 0 关闭。
+5. **找不到配置文件**：`conf/replayer.toml` 不存在时会回退默认配置，可用 `-c` 显式指定路径。

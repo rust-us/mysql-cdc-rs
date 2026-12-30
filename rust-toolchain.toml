@@ -1,0 +1,17 @@
+# Rust 工具链版本锁定
+#
+# 本地开发、容器镜像构建、CI 三处必须用同一个编译器，
+# 否则测试结论不能代表镜像里实际跑起来的产物。
+#
+# 这里锁到具体日期而不是笼统的 nightly：
+# nightly 按日期发布，同一个 1.100.0-nightly 版本号会横跨整个月，
+# 不同日期的 commit 不同，rustfmt 的格式化规则也可能随版本变化，
+# 会让「本地通过、CI 失败」这类误报出现。
+#
+# 升级方式：改这里的日期，并同步确认三处仍一致
+#   - 本地：rustup toolchain install nightly-<日期>
+#   - 容器：Dockerfile 的基础镜像标签
+#   - CI：.github/workflows/docker-image.yml 的 toolchain 输入
+[toolchain]
+channel = "nightly-2026-09-10"
+components = ["rustfmt", "clippy"]
